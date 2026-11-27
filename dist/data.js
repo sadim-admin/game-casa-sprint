@@ -10,3 +10,6 @@ const BANK=[
 [["¼ × 80",20],["(8 × 6) + 7",55],["½ × 90",45],["(72 ÷ 8) + 9",18],["¾ × 40",30]]];
 function shuffled(items){const copy=[...items];for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]]}return copy}
 function missionQuestions(level){return shuffled(BANK[level-1].map(([expression,answer],i)=>{const d=level>=3&&answer>12?shuffled([1,2,5,10])[0]:1;return{expression,answer,id:level+"abcde"[i],options:shuffled([answer-d,answer,answer+d]),solution:expression.includes("□")?expression.replace("□",String(answer)):expression+" = "+answer}}))}
+
+// Entry and recovery use the bent-knee pose on either side of the low slide.
+function inLowSlide(phase){return phase >= .075 && phase <= .925}

@@ -52,7 +52,7 @@ function resolve(s,e){
   else if(missed){notice(copy.miss+"  ·  "+number(0))}
   else{const loss=Math.min(5,g.points);g.points-=loss;notice((p.lang==="ar"?"إجابة خاطئة":"Réponse incorrecte")+"  ·  "+(loss?"−"+number(loss)+"  ·  ":"")+("\u2066"+number(s.q.solution)+"\u2069"),2.7)}
   $("quiz").hidden=true;$("tip").textContent="";hud()
- }else{const onLane=Math.abs(g.visualLane-s.lane)<.48,cleared=s.type==="jump"?Math.sin(g.jump*Math.PI)>.31:Math.sin(g.slide*Math.PI)>.22;if(onLane&&!cleared){g.shake=.55;notice(copy.bump)}else{notice(copy.cleared,.9)}$("tip").textContent=""}
+ }else{const onLane=Math.abs(g.visualLane-s.lane)<.48,cleared=s.type==="jump"?Math.sin(g.jump*Math.PI)>.31:inLowSlide(g.slide);if(onLane&&!cleared){g.shake=.55;notice(copy.bump)}else{notice(copy.cleared,.9)}$("tip").textContent=""}
 }
 function tick(dt){
  g.clock+=dt;if(g.mode!=="running")return;
@@ -86,6 +86,12 @@ $("voice").onchange=e=>{p.voice=e.target.checked;save()};$("level").onchange=e=>
 $("start").onclick=$("replay").onclick=start;$("pause").onclick=pause;$("resume").onclick=resume;$("quit").onclick=$("back").onclick=home;
 $("break").addEventListener("cancel",e=>{e.preventDefault();resume()});document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});window.addEventListener("blur",pause);
 const stage=$("stage");stage.addEventListener("pointerdown",e=>{if(g.mode!=="running"||e.target.closest("button,dialog")||gesture)return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY};stage.setPointerCapture(e.pointerId)});
-stage.addEventListener("pointercancel",()=>{gesture=null});stage.addEventListener("pointerup",e=>{if(g.mode!=="running"||!gesture||e.pointerId!==gesture.id)return;const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;gesture=null;if(Math.max(Math.abs(dx),Math.abs(dy))<16){const r=stage.getBoundingClientRect();lane(Math.min(2,Math.floor(3*(e.clientX-r.left)/r.width))-1);return}if(Math.abs(dx)>Math.abs(dy))lane(g.targetLane+Math.sign(dx));else action(dy<0?"jump":"slide")});
+// A deliberate downward swipe takes effect while the thumb is still on screen.
+stage.addEventListener("pointermove",e=>{
+ if(!gesture || gesture.used || e.pointerId!==gesture.id || g.mode!=="running")return;
+ const down=e.clientY-gesture.y, across=Math.abs(e.clientX-gesture.x);
+ if(down>=22 && down>across*1.3){gesture.used=true;action("slide")}
+});
+stage.addEventListener("pointercancel",()=>{gesture=null});stage.addEventListener("pointerup",e=>{if(g.mode!=="running"||!gesture||e.pointerId!==gesture.id)return;const {x,y,used}=gesture;gesture=null;if(used)return;const dx=e.clientX-x,dy=e.clientY-y;if(Math.max(Math.abs(dx),Math.abs(dy))<16){const r=stage.getBoundingClientRect();lane(Math.min(2,Math.floor(3*(e.clientX-r.left)/r.width))-1);return}if(Math.abs(dx)>Math.abs(dy))lane(g.targetLane+Math.sign(dx));else action(dy<0?"jump":"slide")});
 window.addEventListener("keydown",e=>{if(g.mode!=="running"||e.repeat)return;const commands={ArrowLeft:()=>lane(g.targetLane-1),ArrowRight:()=>lane(g.targetLane+1),ArrowUp:()=>action("jump")," ":()=>action("jump"),ArrowDown:()=>action("slide"),Escape:pause,p:pause};if(commands[e.key]){e.preventDefault();commands[e.key]()}});
 refresh();visible("home");$("start").disabled=true;Scene.ready.then(()=>{ready=true;$("start").disabled=false}).catch(()=>{notice("Recharge la page pour charger le décor.");$("start").textContent="Recharger";$("start").disabled=false;$("start").onclick=()=>location.reload()});requestAnimationFrame(frame);

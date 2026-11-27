@@ -3,8 +3,8 @@ const Scene=(()=>{
  const canvas=document.getElementById("world"), c=canvas.getContext("2d",{alpha:false});
  const load=name=>{const im=new Image();im.src="art/"+name+".webp";return im};
  const bg=load("background"), stadium=load("stadium"), runners=[0,1,2,3].map(i=>load("runner"+i));
- const arch=load("answer-arch");
- const ready=Promise.all([bg,arch,...runners].map(im=>im.decode()));
+ const arch=load("answer-arch"), crouch=load("crouch"), slidePose=load("slide");
+ const ready=Promise.all([bg,arch,crouch,slidePose,...runners].map(im=>im.decode()));
  let w=0,h=0,dpr=0,paving=null;
  function makePaving(){
   const tile=document.createElement("canvas");tile.width=640;tile.height=260;const a=tile.getContext("2d");
@@ -38,9 +38,20 @@ const Scene=(()=>{
   }
   c.restore();
  }
- function barrier(x,y,s,type){c.save();c.translate(x,y);c.scale(s,s);if(type==="jump"){
+ function barrier(x,y,s,type,runnerHeight){c.save();c.translate(x,y);c.scale(s,s);if(type==="jump"){
  box(-36,-30,72,19,2,"#e59d48");box(-34,-27,68,12,1,"#844a2b");for(let j=-30;j<30;j+=17)poly([[j,-26],[j+8,-26],[j+2,-16],[j-6,-16]],"#ffe4a0");box(-31,-12,6,12,1,"#493c38");box(25,-12,6,12,1,"#493c38")
- }else{for(let dx of [-42,39])box(dx,-83,4,83,1,"#675843");box(-43,-82,86,35,2,"#177e76");path([[-42,-76],[42,-76]],"#f6d78a",2);for(let dx=-29;dx<40;dx+=15)diamond(dx,-63,4,"#ffd469");for(let dx=-39;dx<40;dx+=9)poly([[dx,-48],[dx+8,-48],[dx+4,-41]],"#e6b150")}
+ }else{
+  // The pennants clear the extended slide, but catch a standing runner.
+  const hem = -runnerHeight * .68 / s;
+  const top = hem - 35;
+  // Suspend the banner over its lane so the outstretched foot has room.
+  path([[-1400,top-72],[-50,top-4],[50,top-4],[1400,top-72]],"#584e43",1.1);
+  for(const dx of [-45,45])box(dx,top-5,2,7,1,"#b18854");
+  box(-51,top,102,28,2,"#177e76");
+  path([[-49,top+5],[49,top+5]],"#f6d78a",2);
+  for(let dx=-36;dx<=36;dx+=18)diamond(dx,top+16,4,"#ffd469");
+  for(let dx=-49;dx<49;dx+=10)poly([[dx,hem-8],[dx+9,hem-8],[dx+4,hem]],"#e6b150");
+ }
  c.restore()}
  function pole(x,y,s){c.save();c.translate(x,y);c.scale(s,s);box(-3,-124,6,124,2,"#345354");box(-5,-5,10,5,1,"#627270");path([[0,-121],[0,-129],[11,-135],[21,-135]],"#314d4b",2.5);box(16,-136,11,4,1,"#f0c875");c.restore()}
  function paint(g){
@@ -69,13 +80,25 @@ const Scene=(()=>{
   for(let i=0;i<7;i++){const z=1.65/(8-i-((trip*.25)%1));if(z>1.6)continue;for(const side of [-1,1]){const x=xAt(side*2.75,z);if(x>-.15*w&&x<w*1.15)pole(x,yAt(z),z*w/405)}}
   // Physical stadium lights can be seen in the distance as answers accumulate.
   for(let i=0;i<g.lit;i++){const x=bx+(i-1)*w*.035,y=by-h*.039;const halo=c.createRadialGradient(x,y,0,x,y,w*.035);halo.addColorStop(0,"#ffffc5");halo.addColorStop(.3,"#ffdd73ca");halo.addColorStop(1,"#ffe68800");c.fillStyle=halo;c.fillRect(x-w*.035,y-w*.035,w*.07,w*.07)}
-  const runnerX=home?bx:xAt(g.visualLane,1),feet=home?h*.724:ground,runnerH=h*(home?.31:.26),jump=Math.sin(Math.PI*g.jump)*h*.136, slide=Math.sin(Math.PI*g.slide);
-  const drawRunner=()=>{const run=g.mode==="running";let idx=run?Math.floor(t*9)%4:0;const sprite=runners[idx];let rh=runnerH*(1-.42*slide);let rw=rh*(sprite.naturalWidth/(sprite.naturalHeight||1))*(1+.42*slide);
-   c.fillStyle="rgba(70,46,48,"+(.25-.12*g.jump)+")";c.beginPath();c.ellipse(runnerX,feet-1,rh*.21,rh*.036,0,0,Math.PI*2);c.fill();
-   if(sprite.complete&&sprite.naturalWidth){c.save();c.translate(runnerX,feet-jump);c.rotate((g.targetLane-g.visualLane)*.085);c.drawImage(sprite,-rw/2,-rh+(run?Math.sin(t*18)*1.3:0),rw,rh);c.restore()}};
+  const runnerX=home?bx:xAt(g.visualLane,1),feet=home?h*.724:ground;
+  const runnerH=h*(home?.31:.26),jump=Math.sin(Math.PI*g.jump)*h*.136;
+  function drawRunner(){
+   const running = g.mode === "running" || g.mode === "paused";
+   let sprite = runners[running ? Math.floor(t * 9) % runners.length : 0];
+   if(g.slide > 0) sprite = inLowSlide(g.slide) ? slidePose : crouch;
+   // Every pose has the same 500-pixel ground-registered frame height and
+   // head scale. Extra transparent space above a bent pose preserves its size.
+   const width = runnerH * sprite.naturalWidth / runners[0].naturalHeight;
+   const bob = running && !g.slide ? Math.sin(t * 18) * 1.3 : 0;
+   c.fillStyle="rgba(70,46,48,"+(.25-.12*g.jump)+")";
+   c.beginPath();c.ellipse(runnerX,feet-1,runnerH*(g.slide?.30:.21),runnerH*.036,0,0,Math.PI*2);c.fill();
+   if(!sprite.complete || !sprite.naturalWidth)return;
+   c.save();c.translate(runnerX,feet-jump);c.rotate((g.targetLane-g.visualLane)*.085);
+   c.drawImage(sprite,-width/2,-runnerH+bob,width,runnerH);c.restore();
+  }
   function drawEvent(){if(!g.event)return;const e=g.event, z=e.z; if(z<.02||z>1.55)return;
    if(e.type==="gate")drawGates(e,z,runnerH,xAt,yAt(z));
-   else barrier(xAt(e.lane,z),yAt(z),w*.0029*z,e.type);
+   else barrier(xAt(e.lane,z),yAt(z),w*.0029*z,e.type,runnerH*z);
   }
   if(!g.event||g.event.z<=1){drawEvent();drawRunner()}else{drawRunner();drawEvent()}
   if((g.mode==="results"||g.arriving)&&stadium.complete&&stadium.naturalWidth){
