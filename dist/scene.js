@@ -109,10 +109,15 @@ const Scene=(()=>{
     if(!onPitch||!e.resolved)drawGates(e,z,runnerH,xAt,yAt(z));
    }else if(e.type==="dodge"){
     for(const lane of (e.blockedLanes || [e.lane]))Routes.drawObstacle(c,g.stageId,"dodge",xAt(lane,z),yAt(z),w*.0029*z,runnerH*z);
-   }else if(onRoute){
-    Routes.drawObstacle(c,g.stageId,e.type,xAt(e.lane,z),yAt(z),w*.0029*z,runnerH*z);
-   }else if(onPitch&&e.type==="jump")TrainingPitch.cones(c,xAt(e.lane,z),yAt(z),w*.0029*z);
-   else barrier(xAt(e.lane,z),yAt(z),w*.0029*z,e.type,runnerH*z);
+   }else{
+    const lanes=e.fullWidth?[-1,0,1]:[e.lane];
+    for(const lane of lanes){
+     const x=xAt(lane,z),y=yAt(z),scale=w*.0029*z;
+     if(onRoute)Routes.drawObstacle(c,g.stageId,e.type,x,y,scale,runnerH*z);
+     else if(onPitch&&e.type==="jump")TrainingPitch.cones(c,x,y,scale);
+     else barrier(x,y,scale,e.type,runnerH*z);
+    }
+   }
   }
   if(!g.event||g.event.z<=1)drawEvent();
   if(onPitch)TrainingPitch.drawBall(c,w,h,xAt,yAt,g);

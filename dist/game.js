@@ -5,8 +5,12 @@ document.querySelectorAll("[data-icon]").forEach(el=>el.innerHTML='<svg aria-hid
 const STAGES = ["city","stadium","corniche","port","market","park","station"];
 const STAGE_ALIASES = {stade:"stadium",marche:"market",parc:"park",gare:"station"};
 const STAGE_ART = {city:"background",stadium:"pitch"};
-const SPEEDS = [.82,1,1.32];
 const SPEED_NAMES = ["paceEasy","paceSport","paceSprint"];
+const MOVE_SYMBOLS = {jump:"↑",slide:"↓",dodge:"↔"};
+const MOVE_NAMES = {
+ fr:{jump:"Sauter",slide:"Glisser",dodge:"Changer de voie"},
+ ar:{jump:"اقفز",slide:"انزلق",dodge:"غيّر المسار"}
+};
 const gateTimes = [7.1,8.4,12];
 const KEY="casa-sprint-profiles-v1";
 const fresh=()=>({id:"first",name:"",lang:"fr",level:1,slow:1,speed:1,voice:true,stageId:"city",bests:{}});
@@ -38,7 +42,7 @@ function audioSeconds(id){
 }
 function gateTime(q){
  if(!p.voice)return gateTimes[p.slow];
- const afterVoice=Math.max(gateTimes[p.slow]*.88,audioSeconds(q.id)+1.5+[0,1,2][p.slow]);
+ const afterVoice=Math.max(gateTimes[p.slow]*.88,audioSeconds(q.voiceId||q.id)+1.5+p.slow);
  return afterVoice/.88;
 }
 function displayMath(text){
@@ -50,19 +54,18 @@ function introTime(){
  const opening=roadLayout(STAGES.indexOf(p.stageId),0);
  const beforeQuiz=opening.count*opening.segmentTime;
  // Give the longer bilingual control instructions room on quick starts.
- const voiceLength=p.stageId==="city"?(p.lang==="ar"?10.56:6.53):audioSeconds(voiceId("go"));
+ const voiceLength=audioSeconds(voiceId("go"));
  return p.voice?Math.max(3,voiceLength+.3-beforeQuiz):3;
+}
+function routeQuestions(){
+ return p.stageId==="city"?missionQuestions(p.level,p.lang):newMissionQuestions(p.stageId,p.level,p.lang);
 }
 function overviewTime(){
  const index=STAGES.indexOf(p.stageId);
- let duration=introTime()+4.5;
- for(let round=0;round<5;round++){
+ return routeQuestions().reduce((duration,question,round)=>{
   const layout=roadLayout(index,round);
-  const prefix=NEW_MISSIONS[p.stageId]?p.stageId+"-":"";
-  const id=prefix+p.level+"abcde"[round];
-  duration+=layout.count*layout.segmentTime+gateTime({id});
- }
- return duration;
+  return duration+layout.count*layout.segmentTime+gateTime(question);
+ },introTime()+4.5);
 }
 function buildPicker(){
  const items=STAGES.map((id,i)=>{
@@ -115,25 +118,17 @@ function hud(){
  lights.setAttribute("aria-label",copy.lightGoal+" "+number(g.lit)+"/"+number(3));
 }
 function roadLayout(rank,round){
- // Later routes introduce chained obstacles. Sprint adds a third beat once
- // the child has seen the first few; all timing here is outside quiz zones.
- const challenge=rank+round;
- const count=challenge>=8||p.speed===2&&challenge>=6?3:challenge>=4?2:1;
- const pace=SPEEDS[p.speed]*(1+rank*.025+round*.035);
- const distance=count===1?7.8:count===2?4.55:3.95;
- return {count,pace,segmentTime:distance/pace};
+ return courseLayout(rank,round,p.speed);
 }
 function makeSequence(){
- const route=NEW_MISSIONS[p.stageId],rank=STAGES.indexOf(p.stageId);
- const questions=route?newMissionQuestions(p.stageId,p.level,p.lang):missionQuestions(p.level);
- const result=[{kind:"intro",len:introTime(),pace:1}];
- questions.forEach((q,round)=>{
+ const rank=STAGES.indexOf(p.stageId);
+ const result=[{kind:"intro",len:introTime(),pace:roadLayout(rank,0).pace}];
+ routeQuestions().forEach((q,round)=>{
   const layout=roadLayout(rank,round);
-  for(let beat=0;beat<layout.count;beat++){
-   const weave=rank+round>=3 && (beat===layout.count-1 && (rank+round)%2===0 || beat===1 && layout.count===3);
-   const type=weave?"dodge":(round+beat)%2?"slide":"jump";
-   result.push({kind:"road",len:layout.segmentTime,pace:layout.pace,type,rank});
-  }
+  layout.types.forEach((type,beat)=>{
+   const fullWidth=layout.count>1&&type!=="dodge";
+   result.push({kind:"road",len:layout.segmentTime,pace:layout.pace,type,rank,beat,moves:layout.types,fullWidth});
+  });
   result.push({kind:"gate",len:gateTime(q),pace:[1,.66,.42][p.slow],q});
  });
  result.push({kind:"finish",len:4.5,pace:1});
@@ -145,10 +140,29 @@ function start(){
  g.duration=seq.at(-1).offset+seq.at(-1).len;
  visible("running");$("quiz").hidden=true;$("notice").hidden=true;$("progress").style.width="0";hud();advance();last=performance.now();
 }
-function voiceId(kind){return p.stageId==="city"?kind:p.stageId+"-"+kind}
+function voiceId(kind){
+ if(p.stageId==="city")return kind;
+ if(p.stageId==="park"&&kind==="go")return "park-pgo";
+ return p.stageId+"-"+kind;
+}
+function showMoves(step){
+ const strip=$("moveSequence");
+ strip.hidden=step.kind!=="road"||step.moves.length<2;
+ if(strip.hidden)return;
+ const names=MOVE_NAMES[p.lang];
+ strip.setAttribute("aria-label",step.moves.slice(step.beat).map(type=>names[type]).join(p.lang==="ar"?"، ":", "));
+ strip.replaceChildren(...step.moves.map((type,i)=>{
+  const mark=document.createElement("span");
+  mark.textContent=MOVE_SYMBOLS[type];
+  mark.className=i===step.beat?"current":i<step.beat?"past":"";
+  mark.setAttribute("aria-hidden","true");
+  return mark;
+ }));
+}
 function advance(){
  if(++g.step>=seq.length){finish();return}
  g.elapsedStep=0;g.event=null;const step=seq[g.step];g.runPace=step.pace;
+ showMoves(step);
  $("quiz").hidden=step.kind!=="gate";
  if(step.kind==="intro"){
   $("tip").textContent=copy.move;notice(copy.ready,2);say(voiceId("go"),copy.briefing||copy.gestures);
@@ -156,17 +170,20 @@ function advance(){
   const current=Math.round(g.visualLane);
   step.lane=current;
   if(step.type==="dodge"){
-   const safeLane=shuffled([-1,0,1].filter(lane=>lane!==current))[0];
+   // The first lane changes on the corniche take a single thumb swipe.
+   const safeLane=shuffled([-1,0,1].filter(lane=>lane!==current&&(step.rank>2||Math.abs(lane-current)===1)))[0];
    step.blockedLanes=[-1,0,1].filter(lane=>lane!==safeLane);
   }
-  $("tip").textContent=copy[step.type];g.event={type:step.type,lane:step.lane,blockedLanes:step.blockedLanes,z:.1,resolved:false};
+  $("tip").textContent=onPitch()&&step.fullWidth?MOVE_NAMES[p.lang][step.type]:copy[step.type];
+  g.event={type:step.type,lane:step.lane,fullWidth:step.fullWidth,blockedLanes:step.blockedLanes,z:.1,resolved:false};
  }else if(step.kind==="gate"){
   const q=step.q;
   $("questionPrompt").textContent=q.prompt||copy.choose;
   $("expression").textContent=displayMath(q.expression);$("expression").classList.toggle("longMath",q.expression.length>13);
-  $("tip").textContent=copy.lane;
+  const lastPlatform=p.stageId==="station"&&seq[g.step+1]?.kind==="finish";
+  $("tip").textContent=lastPlatform?(p.lang==="ar"?"اختر الإجابة التي تقود إلى رصيف القطار":"Choisis la réponse qui mène au quai du train"):copy.lane;
   g.event={type:"gate",options:q.options.map(number),q,stacks:q.stacks,per:q.per,z:.63,resolved:false};
-  say(q.id,q.spoken||q.expression);
+  say(q.voiceId||q.id,q.spoken||q.expression);
  }else{
   g.arriving=true;$("tip").textContent=copy.arrival;
  }
@@ -198,7 +215,7 @@ function resolve(s,e){
   }
   $("quiz").hidden=true;$("tip").textContent="";hud();return;
  }
- const blocked=s.type==="dodge"?s.blockedLanes.includes(Math.round(g.visualLane)):Math.abs(g.visualLane-s.lane)<.48;
+ const blocked=s.type==="dodge"?s.blockedLanes.includes(Math.round(g.visualLane)):s.fullWidth||Math.abs(g.visualLane-s.lane)<.48;
  const cleared=s.type==="jump"?Math.sin(g.jump*Math.PI)>.31:s.type==="slide"&&inLowSlide(g.slide);
  if(blocked&&!cleared){g.shake=.55;g.stumble=.85;notice(copy.stumble,1.2)}
  else notice(copy.cleared,.75);
@@ -210,7 +227,7 @@ function tick(dt){
  g.time+=dt;g.elapsedStep+=dt*travel;
  g.progress=cap((s.offset+g.elapsedStep)/g.duration,0,1);$("progress").style.width=100*g.progress+"%";
  g.runPace=s.pace*travel;g.strideClock+=dt*g.runPace;
- const meter=number(g.runPace.toFixed(1).replace(".",p.lang==="fr"?",":"٫"))+"×";
+ const meter=number(g.runPace.toFixed(2).replace(".",p.lang==="fr"?",":"٫"))+"×";
  if($("paceValue").textContent!==meter)$("paceValue").textContent=meter;
  g.distance+=dt*g.runPace*(s.kind==="gate"?1:1.2);
  g.visualLane+=(g.targetLane-g.visualLane)*(1-Math.exp(-dt*15));

@@ -11,3 +11,8 @@
 .paceMeter{display:flex;align-items:center;gap:3px;color:#fff8d9;background:#073b38ed;border-radius:18px;padding:6px 9px}.paceMeter svg{width:19px;height:19px;color:#ffdf64}.head{gap:4px}.lights.routeHud{font-size:13px;white-space:nowrap}
 .ticketFoot{flex-wrap:wrap}.ticketFoot .record{margin-inline-start:auto}.quiz{max-width:100%}.quiz small{line-height:1.25}.quiz b.longMath{font-size:clamp(21px,6.6cqw,34px)}.quiz b{overflow-wrap:anywhere}
 @media(max-width:365px){.ticket{padding-inline:12px}.ticketFoot .chip{font-size:12px}.paceMeter{padding:5px}.score{min-width:52px}.lights.routeHud{font-size:12px;padding:7px}.stations{font-size:21px}}
+.moveSequence{display:flex;align-self:center;align-items:center;gap:5px;margin-top:auto;background:#073b38f5;color:#f6f2db;padding:4px 7px;border-radius:16px}
+.moveSequence span{display:grid;place-items:center;width:28px;height:26px;border-radius:10px;font:700 22px/1 system-ui,sans-serif}
+.moveSequence .current{background:#ffdb62;color:#143c35}
+.moveSequence .past{opacity:.45}
+.moveSequence:not([hidden])+.tip{margin-top:4px}
