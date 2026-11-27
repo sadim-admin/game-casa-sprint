@@ -63,23 +63,40 @@ const TrainingPitch = (() => {
   }
   ctx.restore();
  }
+ // The runner's feet touch the ground at depth 1. A touch sends the ball
+ // upfield before it comes back within reach of the next stride.
+ function dribblePosition(w,h,xAt,yAt,lane,time) {
+  const bounce = Math.abs(Math.sin(time*6));
+  const depth = .87 - .08*bounce;
+  const radius = Math.min(w*.034,h*.019)*depth;
+  const ground = yAt(depth);
+  // Keep the ball on the field side of the outside lanes and let it
+  // cross smoothly as the runner cuts from the centre into the right lane.
+  const turn = Math.max(0, Math.min(1,lane));
+  const side = 1 - 2*turn*turn*(3-2*turn);
+  const x = xAt(lane,1) + side*Math.min(w*.09,h*.052);
+  return {x,y:ground-radius*(1+.58*bounce),ground,radius};
+ }
  function drawBall(ctx,w,h,xAt,yAt,g) {
-  const elapsed=g.shot?g.time-g.shot.time:Infinity;
-  const radius=Math.min(w*.034,h*.019);
+  if((g.mode!=="running"&&g.mode!=="paused")||g.time<3)return;
+  const shot=g.shot, elapsed=shot?g.time-shot.time:Infinity;
   if(elapsed<1.9){
-   const t=Math.min(1,elapsed/1.12),shot=g.shot,goal=goalGeometry(w,h,xAt,yAt);
-   const lane=shot.lane,side=lane<0?-1:1;
-   const tx=goal.x+(shot.goal?lane*.32:side*.65)*goal.width;
+   const start=dribblePosition(w,h,xAt,yAt,shot.origin,shot.time);
+   const t=Math.min(1,elapsed/1.12),goal=goalGeometry(w,h,xAt,yAt);
+   const side=shot.lane<0?-1:1;
+   const tx=goal.x+(shot.goal?shot.lane*.32:side*.65)*goal.width;
    const ty=goal.y-goal.height*(shot.goal?.57:.36);
-   const startX=xAt(shot.origin,1)+radius*1.3, startY=yAt(1)-radius;
-   const x=startX+(tx-startX)*t, y=startY+(ty-startY)*t-Math.sin(Math.PI*t)*h*.10;
-   ball(ctx,x,y,radius*(1-.65*t),t*8);
-   if(t===1&&shot.goal){const fade=Math.max(0,1-(elapsed-1.12)/.78);ctx.save();ctx.globalAlpha=fade;ctx.strokeStyle="#ffda51";ctx.lineWidth=2;ctx.beginPath();ctx.arc(tx,ty,radius*(1+3*(1-fade)),0,2*Math.PI);ctx.stroke();ctx.restore()}
+   const x=start.x+(tx-start.x)*t*t, y=start.y+(ty-start.y)*t-Math.sin(Math.PI*t)*h*.10;
+   ball(ctx,x,y,start.radius*(1-.65*t),shot.time*6+t*8);
+   if(t===1&&shot.goal){const fade=Math.max(0,1-(elapsed-1.12)/.78);ctx.save();ctx.globalAlpha=fade;ctx.strokeStyle="#ffda51";ctx.lineWidth=2;ctx.beginPath();ctx.arc(tx,ty,start.radius*(1+3*(1-fade)),0,2*Math.PI);ctx.stroke();ctx.restore()}
    return;
   }
-  if(g.mode!=="running"&&g.mode!=="paused"||g.time<3||g.arriving)return;
-  const y=yAt(1)-radius*1.3-Math.abs(Math.sin(g.clock*6))*radius*.7;
-  ball(ctx,xAt(g.visualLane,1)+radius*1.4,y,radius,g.distance*2.8);
+  if(g.arriving)return;
+  const pos=dribblePosition(w,h,xAt,yAt,g.visualLane,g.time);
+  ctx.save();ctx.fillStyle="rgba(24,52,25,.32)";ctx.beginPath();
+  ctx.ellipse(pos.x,pos.ground,pos.radius*.9,pos.radius*.24,0,0,Math.PI*2);
+  ctx.fill();ctx.restore();
+  ball(ctx,pos.x,pos.y,pos.radius,g.time*6);
  }
  return {drawField,cones,drawBall};
 })();

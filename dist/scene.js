@@ -108,8 +108,10 @@ const Scene=(()=>{
    }else if(onPitch&&e.type==="jump")TrainingPitch.cones(c,xAt(e.lane,z),yAt(z),w*.0029*z);
    else barrier(xAt(e.lane,z),yAt(z),w*.0029*z,e.type,runnerH*z);
   }
-  if(!g.event||g.event.z<=1){drawEvent();drawRunner()}else{drawRunner();drawEvent()}
+  if(!g.event||g.event.z<=1)drawEvent();
   if(onPitch)TrainingPitch.drawBall(c,w,h,xAt,yAt,g);
+  drawRunner();
+  if(g.event&&g.event.z>1)drawEvent();
   if(!onPitch&&(g.mode==="results"||g.arriving)&&stadium.complete&&stadium.naturalWidth){
    c.globalAlpha=g.mode==="results"?1:Math.min(1,g.elapsedStep/3.2);c.drawImage(stadium,0,0,w,h);c.globalAlpha=1;
   }
