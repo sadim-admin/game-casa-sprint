@@ -58,12 +58,14 @@ const Scene=(()=>{
  function paint(g){
   resize();if(!w||!h)return;const home=g.mode==="home",t=g.clock,trip=g.distance,prog=g.progress||0;
   c.save();if(g.shake>0)c.translate(Math.sin(g.shake*80)*3*g.shake,0);
-  const onPitch=g.stageId==="stadium";
-  const zoom=1+.10*prog, bx=w*(onPitch?.5:.482),by=h*.437,ground=h*.85;
+  const onPitch=g.stageId==="stadium", onRoute=Routes.has(g.stageId);
+  const zoom=1+.10*prog, bx=w*(onPitch||onRoute?.5:.482),by=h*.437,ground=h*.85;
   c.fillStyle="#83cbe9";c.fillRect(0,0,w,h);
-  if(!onPitch&&bg.complete&&bg.naturalWidth){c.drawImage(bg,bx*(1-zoom),by*(1-zoom),w*zoom,h*zoom)}
+  if(!onPitch&&!onRoute&&bg.complete&&bg.naturalWidth){c.drawImage(bg,bx*(1-zoom),by*(1-zoom),w*zoom,h*zoom)}
   const xAt=(lane,z)=>bx+lane*w*.304*z, yAt=z=>by+(ground-by)*z;
-  if(onPitch){
+  if(onRoute){
+   Routes.drawScenery(c,w,h,xAt,yAt,g);
+  }else if(onPitch){
    TrainingPitch.drawField(c,w,h,xAt,yAt,g,pitch,tunnel);
   }else{
   // Moving paving fills the boulevard in perspective while preserving its painted edges.
@@ -90,12 +92,12 @@ const Scene=(()=>{
   const runnerH=h*(home?.31:.26),jump=Math.sin(Math.PI*g.jump)*h*.136;
   function drawRunner(){
    const running = g.mode === "running" || g.mode === "paused";
-   let sprite = runners[running ? Math.floor(t * 9) % runners.length : 0];
+   let sprite = runners[running ? Math.floor((g.strideClock ?? t) * 9) % runners.length : 0];
    if(g.slide > 0) sprite = inLowSlide(g.slide) ? slidePose : crouch;
    // Every pose has the same 500-pixel ground-registered frame height and
    // head scale. Extra transparent space above a bent pose preserves its size.
    const width = runnerH * sprite.naturalWidth / runners[0].naturalHeight;
-   const bob = running && !g.slide ? Math.sin(t * 18) * 1.3 : 0;
+   const bob = running && !g.slide ? Math.sin((g.strideClock ?? t) * 18) * 1.3 : 0;
    c.fillStyle="rgba(70,46,48,"+(.25-.12*g.jump)+")";
    c.beginPath();c.ellipse(runnerX,feet-1,runnerH*(g.slide?.30:.21),runnerH*.036,0,0,Math.PI*2);c.fill();
    if(!sprite.complete || !sprite.naturalWidth)return;
@@ -105,6 +107,10 @@ const Scene=(()=>{
   function drawEvent(){if(!g.event)return;const e=g.event, z=e.z; if(z<.02||z>1.55)return;
    if(e.type==="gate"){
     if(!onPitch||!e.resolved)drawGates(e,z,runnerH,xAt,yAt(z));
+   }else if(e.type==="dodge"){
+    for(const lane of (e.blockedLanes || [e.lane]))Routes.drawObstacle(c,g.stageId,"dodge",xAt(lane,z),yAt(z),w*.0029*z,runnerH*z);
+   }else if(onRoute){
+    Routes.drawObstacle(c,g.stageId,e.type,xAt(e.lane,z),yAt(z),w*.0029*z,runnerH*z);
    }else if(onPitch&&e.type==="jump")TrainingPitch.cones(c,xAt(e.lane,z),yAt(z),w*.0029*z);
    else barrier(xAt(e.lane,z),yAt(z),w*.0029*z,e.type,runnerH*z);
   }
@@ -112,7 +118,8 @@ const Scene=(()=>{
   if(onPitch)TrainingPitch.drawBall(c,w,h,xAt,yAt,g);
   drawRunner();
   if(g.event&&g.event.z>1)drawEvent();
-  if(!onPitch&&(g.mode==="results"||g.arriving)&&stadium.complete&&stadium.naturalWidth){
+  if(onRoute)Routes.drawFinale(c,w,h,g);
+  if(!onRoute&&!onPitch&&(g.mode==="results"||g.arriving)&&stadium.complete&&stadium.naturalWidth){
    c.globalAlpha=g.mode==="results"?1:Math.min(1,g.elapsedStep/3.2);c.drawImage(stadium,0,0,w,h);c.globalAlpha=1;
   }
   c.restore()
