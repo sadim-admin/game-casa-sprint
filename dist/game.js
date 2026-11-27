@@ -41,7 +41,7 @@ function advance(){
  g.elapsedStep=0;g.event=null;const step=seq[g.step];$("quiz").hidden=step.kind!=="gate";
  if(step.kind==="intro"){$("tip").textContent=copy.move;notice(copy.ready,2);say("go",copy.gestures)}
  if(step.kind==="road"){$("tip").textContent=copy[step.type];g.event={type:step.type,lane:step.lane,z:.04,resolved:false}}
- if(step.kind==="gate"){const q=step.q;$("expression").textContent=number(q.expression);$("tip").textContent=copy.lane;g.event={type:"gate",options:q.options.map(number),z:.08,resolved:false};say(q.id,q.expression)}
+ if(step.kind==="gate"){const q=step.q;$("expression").textContent=number(q.expression);$("tip").textContent=copy.lane;g.event={type:"gate",options:q.options.map(number),z:.63,resolved:false};say(q.id,q.expression)}
  if(step.kind==="finish"){g.arriving=true;$("tip").textContent=copy.arrival}
 }
 function finish(){g.mode="results";g.event=null;g.progress=1;const best=Math.max(g.points,p.bests[p.level]||0);p.bests[p.level]=best;save();$("totalScore").textContent=number(g.points);$("correct").textContent=number(g.correct)+" / "+number(5);$("best").textContent=number(best);$("resultProfile").textContent=nameOf(p)+" · "+copy.level+" "+number(p.level);visible("results");say("finish",copy.arrived)}
@@ -63,7 +63,7 @@ function tick(dt){
  const s=seq[g.step],u=g.elapsedStep/s.len;g.distance+=dt*(s.kind==="gate"?[1,.66,.42][p.slow]:1.2);
  if(g.event){const e=g.event;const approach=s.kind==="gate"?.88:.8;const t=u/approach;
  // Once the portals are readable, the eased approach leaves time to choose a lane.
- e.z=s.kind==="gate"?.55+.45*Math.pow(Math.max(0,t),1.85):.055+.945*Math.pow(Math.max(0,t),2.2);
+ e.z=s.kind==="gate"?.63+.37*Math.pow(Math.max(0,t),1.85):.055+.945*Math.pow(Math.max(0,t),2.2);
  
  if(t>=1&&!e.resolved)resolve(s,e);if(e.z>1.35)g.event=null
  }if(u>=1)advance();

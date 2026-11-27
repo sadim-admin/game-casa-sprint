@@ -3,7 +3,8 @@ const Scene=(()=>{
  const canvas=document.getElementById("world"), c=canvas.getContext("2d",{alpha:false});
  const load=name=>{const im=new Image();im.src="art/"+name+".webp";return im};
  const bg=load("background"), stadium=load("stadium"), runners=[0,1,2,3].map(i=>load("runner"+i));
- const ready=Promise.all([bg,...runners].map(im=>im.decode()));
+ const arch=load("answer-arch");
+ const ready=Promise.all([bg,arch,...runners].map(im=>im.decode()));
  let w=0,h=0,dpr=0,paving=null;
  function makePaving(){
   const tile=document.createElement("canvas");tile.width=640;tile.height=260;const a=tile.getContext("2d");
@@ -17,14 +18,24 @@ const Scene=(()=>{
  function box(x,y,width,height,r,fill){c.fillStyle=fill;c.beginPath();c.roundRect(x,y,width,height,r);c.fill()}
  function path(points,stroke,line){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.strokeStyle=stroke;c.lineWidth=line;c.stroke()}
  function diamond(x,y,r,col){poly([[x-r,y],[x,y-r],[x+r,y],[x,y+r]],col)}
- function gate(x,y,s,num){
-  c.save();c.translate(x,y);c.scale(s,s);
-  // An ogee arcade and glazed tile band, with identical materials for each answer.
-  c.fillStyle="#9c6446";c.beginPath();c.moveTo(-49,0);c.lineTo(-49,-112);c.lineTo(49,-112);c.lineTo(49,0);c.lineTo(38,0);c.lineTo(38,-43);c.bezierCurveTo(38,-59,12,-62,0,-79);c.bezierCurveTo(-12,-62,-38,-59,-38,-43);c.lineTo(-38,0);c.fill();
-  c.fillStyle="#efc58a";c.beginPath();c.moveTo(-50,0);c.lineTo(-50,-116);c.lineTo(46,-116);c.lineTo(46,0);c.lineTo(39,0);c.lineTo(39,-44);c.bezierCurveTo(39,-61,12,-67,-1,-82);c.bezierCurveTo(-14,-66,-42,-60,-42,-44);c.lineTo(-42,0);c.fill();
-  box(-52,-119,100,5,1,"#fce0a0");box(-48,-114,92,4,0,"#bc8653");box(-43,-109,83,29,5,"#093f43");c.strokeStyle="#f8d77f";c.lineWidth=2;c.strokeRect(-40,-106,77,23);
-  c.fillStyle="#fff7d6";c.textAlign="center";c.textBaseline="middle";c.font="900 "+Math.max(22,16/s)+"px system-ui,sans-serif";c.fillText(num,-1,-94);
-  for(const px of [-46,42]){box(px-3,-39,6,38,0,"#228477");for(let j=0;j<4;j++)diamond(px,-6-j*9,2.8,"#f7d17e");box(px-5,-3,10,3,0,"#f9da99")}
+ function drawGates(event, depth, runnerHeight, xAt, groundY){
+  // The clear opening occupies 74% of the texture height. At depth 1 its
+  // apex should clear the standing runner by a quarter of his height.
+  const height = runnerHeight * 1.25 * depth / .74;
+  const width = w * .304 * depth;
+  const top = groundY - height;
+  const plaqueY = top + height * .153;
+  const fontSize = Math.max(18, Math.min(width * .31, height * .104));
+  c.save();
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.font = "900 " + fontSize + "px system-ui, sans-serif";
+  c.fillStyle = "#fff5d7";
+  for (let lane = -1; lane <= 1; lane++){
+   const x = xAt(lane, depth);
+   c.drawImage(arch, x - width / 2, top, width, height);
+   c.fillText(event.options[lane + 1], x, plaqueY, width * .59);
+  }
   c.restore();
  }
  function barrier(x,y,s,type){c.save();c.translate(x,y);c.scale(s,s);if(type==="jump"){
@@ -63,7 +74,7 @@ const Scene=(()=>{
    c.fillStyle="rgba(70,46,48,"+(.25-.12*g.jump)+")";c.beginPath();c.ellipse(runnerX,feet-1,rh*.21,rh*.036,0,0,Math.PI*2);c.fill();
    if(sprite.complete&&sprite.naturalWidth){c.save();c.translate(runnerX,feet-jump);c.rotate((g.targetLane-g.visualLane)*.085);c.drawImage(sprite,-rw/2,-rh+(run?Math.sin(t*18)*1.3:0),rw,rh);c.restore()}};
   function drawEvent(){if(!g.event)return;const e=g.event, z=e.z; if(z<.02||z>1.55)return;
-   if(e.type==="gate"){for(let i=0;i<3;i++)gate(xAt(i-1,z),yAt(z),w*.00283*z,e.options[i])}
+   if(e.type==="gate")drawGates(e,z,runnerH,xAt,yAt(z));
    else barrier(xAt(e.lane,z),yAt(z),w*.0029*z,e.type);
   }
   if(!g.event||g.event.z<=1){drawEvent();drawRunner()}else{drawRunner();drawEvent()}
