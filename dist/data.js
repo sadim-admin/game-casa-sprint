@@ -13,3 +13,10 @@ function missionQuestions(level){return shuffled(BANK[level-1].map(([expression,
 
 // Entry and recovery use the bent-knee pose on either side of the low slide.
 function inLowSlide(phase){return phase >= .075 && phase <= .925}
+
+Object.assign(COPY.fr,{missions:"Choisir une mission",cityTab:"Centre-ville",stadiumTab:"Stade",enterStadium:"Entrer dans le stade"});
+Object.assign(COPY.ar,{missions:"اختر المهمة",cityTab:"وسط المدينة",stadiumTab:"الملعب",enterStadium:"ادخل الملعب"});
+const STADIUM_COPY = {
+ fr:{line:"Entraînement au stade",journey:"Mission 02",town:"Tunnel",stadium:"Penalty",play:"Entrer sur le terrain",choose:"Vise le bon nombre",lane:"Passe sous l’arche pour tirer",jump:"Plots · saute ou change de voie",slide:"Ruban · glisse ou change de voie",ready:"À toi de jouer !",briefing:"Évite les obstacles et vise le bon nombre pour marquer.",arrival:"Fin de la séance de tirs",finished:"Entraînement terminé",arrived:"Coup de sifflet final !",correct:"Buts marqués",again:"Rejouer au stade",goals:"Buts",goal:"But !",offTarget:"Tir à côté"},
+ ar:{line:"تدريب في الملعب",journey:"المهمة ٠٢",town:"النفق",stadium:"ركلة جزاء",play:"ادخل أرضية الملعب",choose:"صوّب نحو العدد الصحيح",lane:"اعبر تحت القوس لتسدّد",jump:"أقماع · اقفز أو غيّر المسار",slide:"شريط · انزلق أو غيّر المسار",ready:"حان دورك!",briefing:"تجاوز الحواجز واختر العدد الصحيح لتسجّل هدفًا.",arrival:"انتهت جولة التسديد",finished:"اكتمل التدريب",arrived:"صافرة النهاية!",correct:"الأهداف",again:"أعد التدريب",goals:"الأهداف",goal:"هدف!",offTarget:"الكرة خارج المرمى"}
+};

@@ -3,8 +3,9 @@ const Scene=(()=>{
  const canvas=document.getElementById("world"), c=canvas.getContext("2d",{alpha:false});
  const load=name=>{const im=new Image();im.src="art/"+name+".webp";return im};
  const bg=load("background"), stadium=load("stadium"), runners=[0,1,2,3].map(i=>load("runner"+i));
+ const pitch=load("pitch"), tunnel=load("tunnel");
  const arch=load("answer-arch"), crouch=load("crouch"), slidePose=load("slide");
- const ready=Promise.all([bg,arch,crouch,slidePose,...runners].map(im=>im.decode()));
+ const ready=Promise.all([bg,arch,crouch,slidePose,pitch,tunnel,...runners].map(im=>im.decode()));
  let w=0,h=0,dpr=0,paving=null;
  function makePaving(){
   const tile=document.createElement("canvas");tile.width=640;tile.height=260;const a=tile.getContext("2d");
@@ -57,10 +58,14 @@ const Scene=(()=>{
  function paint(g){
   resize();if(!w||!h)return;const home=g.mode==="home",t=g.clock,trip=g.distance,prog=g.progress||0;
   c.save();if(g.shake>0)c.translate(Math.sin(g.shake*80)*3*g.shake,0);
-  const zoom=1+.10*prog, bx=w*.482,by=h*.437,ground=h*.85;
+  const onPitch=g.stageId==="stadium";
+  const zoom=1+.10*prog, bx=w*(onPitch?.5:.482),by=h*.437,ground=h*.85;
   c.fillStyle="#83cbe9";c.fillRect(0,0,w,h);
-  if(bg.complete&&bg.naturalWidth){c.drawImage(bg,bx*(1-zoom),by*(1-zoom),w*zoom,h*zoom)}
+  if(!onPitch&&bg.complete&&bg.naturalWidth){c.drawImage(bg,bx*(1-zoom),by*(1-zoom),w*zoom,h*zoom)}
   const xAt=(lane,z)=>bx+lane*w*.304*z, yAt=z=>by+(ground-by)*z;
+  if(onPitch){
+   TrainingPitch.drawField(c,w,h,xAt,yAt,g,pitch,tunnel);
+  }else{
   // Moving paving fills the boulevard in perspective while preserving its painted edges.
   if(!home&&bg.naturalWidth){
    if(!paving)paving=makePaving();const offset=trip*.55%1;
@@ -80,6 +85,7 @@ const Scene=(()=>{
   for(let i=0;i<7;i++){const z=1.65/(8-i-((trip*.25)%1));if(z>1.6)continue;for(const side of [-1,1]){const x=xAt(side*2.75,z);if(x>-.15*w&&x<w*1.15)pole(x,yAt(z),z*w/405)}}
   // Physical stadium lights can be seen in the distance as answers accumulate.
   for(let i=0;i<g.lit;i++){const x=bx+(i-1)*w*.035,y=by-h*.039;const halo=c.createRadialGradient(x,y,0,x,y,w*.035);halo.addColorStop(0,"#ffffc5");halo.addColorStop(.3,"#ffdd73ca");halo.addColorStop(1,"#ffe68800");c.fillStyle=halo;c.fillRect(x-w*.035,y-w*.035,w*.07,w*.07)}
+  }
   const runnerX=home?bx:xAt(g.visualLane,1),feet=home?h*.724:ground;
   const runnerH=h*(home?.31:.26),jump=Math.sin(Math.PI*g.jump)*h*.136;
   function drawRunner(){
@@ -97,11 +103,14 @@ const Scene=(()=>{
    c.drawImage(sprite,-width/2,-runnerH+bob,width,runnerH);c.restore();
   }
   function drawEvent(){if(!g.event)return;const e=g.event, z=e.z; if(z<.02||z>1.55)return;
-   if(e.type==="gate")drawGates(e,z,runnerH,xAt,yAt(z));
+   if(e.type==="gate"){
+    if(!onPitch||!e.resolved)drawGates(e,z,runnerH,xAt,yAt(z));
+   }else if(onPitch&&e.type==="jump")TrainingPitch.cones(c,xAt(e.lane,z),yAt(z),w*.0029*z);
    else barrier(xAt(e.lane,z),yAt(z),w*.0029*z,e.type,runnerH*z);
   }
   if(!g.event||g.event.z<=1){drawEvent();drawRunner()}else{drawRunner();drawEvent()}
-  if((g.mode==="results"||g.arriving)&&stadium.complete&&stadium.naturalWidth){
+  if(onPitch)TrainingPitch.drawBall(c,w,h,xAt,yAt,g);
+  if(!onPitch&&(g.mode==="results"||g.arriving)&&stadium.complete&&stadium.naturalWidth){
    c.globalAlpha=g.mode==="results"?1:Math.min(1,g.elapsedStep/3.2);c.drawImage(stadium,0,0,w,h);c.globalAlpha=1;
   }
   c.restore()
