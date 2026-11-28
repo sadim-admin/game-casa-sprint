@@ -29,6 +29,22 @@ const COURSE_ROADS = [
  { // Gare: combine known gestures and finish on the correct platform.
   spacing: 4.3,
   rounds: [["dodge","jump","slide"], ["slide","dodge","dodge"], ["jump","slide","dodge"], ["dodge","jump","dodge"], ["dodge","slide","jump","dodge"]]
+ },
+ { // Habous: weave between tile stands, then clear each workbench.
+  spacing: 4.25,
+  rounds: [["dodge","slide","jump"], ["jump","dodge","slide"], ["dodge","jump","dodge"], ["slide","dodge","jump","slide"], ["dodge","jump","slide","dodge"]]
+ },
+ { // Hay: repeat pairs of movements like a percussion phrase.
+  spacing: 4.2,
+  rounds: [["jump","slide","jump"], ["dodge","jump","dodge"], ["slide","jump","slide","jump"], ["dodge","slide","dodge","slide"], ["jump","dodge","jump","dodge"]]
+ },
+ { // Backstage: alternate floor props, curtains and costume racks.
+  spacing: 4.15,
+  rounds: [["dodge","jump","slide"], ["slide","dodge","slide","jump"], ["jump","slide","dodge","jump"], ["dodge","jump","dodge","slide"], ["slide","jump","slide","dodge"]]
+ },
+ { // Sindibad: four-beat combinations on the way to each boarding gate.
+  spacing: 4.1,
+  rounds: [["dodge","jump","slide","dodge"], ["jump","slide","dodge","jump"], ["slide","dodge","jump","slide"], ["dodge","slide","jump","dodge"], ["jump","dodge","slide","dodge"]]
  }
 ];
 
