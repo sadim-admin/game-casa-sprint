@@ -20,7 +20,6 @@
 .lessonCues{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;margin:5px 0 2px}
 .cueGroup{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px;padding:5px 4px;border:1px solid #73998b;border-radius:5px;max-width:100%}
 .cueGroup i{display:block;width:8px;height:9px}
-.drumBeat{background:#baac83;border-radius:100%}.drumBeat.played{background:#f0c45b}.drumBeat.playing{background:#fff6a4;box-shadow:0 0 7px #ffcc49;transform:scale(1.4)}
 .kiteMark{background:linear-gradient(45deg,#ffb24d 50%,#f0dfb9 50%);clip-path:polygon(50% 0,100% 41%,50% 100%,0 41%)}
 .lampMark{background:#ffda72;clip-path:polygon(50% 0,96% 29%,76% 86%,50% 100%,24% 86%,4% 29%)}
 .blueTile,.greenTile{transform:rotate(45deg) scale(.76);background:#77bcf8}.greenTile{background:#77d092}

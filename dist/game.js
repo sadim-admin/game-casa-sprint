@@ -2,8 +2,8 @@
 const $=id=>document.getElementById(id);
 const icons={sliders:'<path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>',pause:'<path d="M8 5v14m8-14v14" stroke-width="4"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>'};
 document.querySelectorAll("[data-icon]").forEach(el=>el.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">'+icons[el.dataset.icon]+'</svg>');
-const STAGES = ["city","stadium","corniche","port","market","park","station","habous","hay","theatre","sindibad"];
-const STAGE_ALIASES = {stade:"stadium",marche:"market",parc:"park",gare:"station","hay-mohammadi":"hay"};
+const STAGES = ["city","stadium","corniche","port","market","park","station","habous","hay","sindibad","atelier-velos","jardin-partage"];
+const STAGE_ALIASES = {stade:"stadium",marche:"market",parc:"park",gare:"station","hay-mohammadi":"hay",theatre:"sindibad"};
 const STAGE_ART = {city:"background",stadium:"pitch"};
 const SPEED_NAMES = ["paceEasy","paceSport","paceSprint"];
 const MOVE_SYMBOLS = {jump:"↑",slide:"↓",dodge:"↔"};
@@ -18,7 +18,7 @@ let profiles=[fresh()],activeId="first";
 try{
  const saved=JSON.parse(localStorage.getItem(KEY));
  if(Array.isArray(saved?.profiles)&&saved.profiles.length){
-  profiles=saved.profiles.map(v=>({...fresh(),...v,stageId:STAGES.includes(v.stageId)?v.stageId:"city",speed:[0,1,2].includes(v.speed)?v.speed:1,slow:[0,1,2].includes(v.slow)?v.slow:1,level:Math.max(1,Math.min(5,Math.round(v.level)||1)),lang:v.lang==="ar"?"ar":"fr",bests:v.bests||{}}));
+  profiles=saved.profiles.map(v=>({...fresh(),...v,stageId:STAGES.includes(v.stageId)?v.stageId:v.stageId==="theatre"?"sindibad":"city",speed:[0,1,2].includes(v.speed)?v.speed:1,slow:[0,1,2].includes(v.slow)?v.slow:1,level:Math.max(1,Math.min(5,Math.round(v.level)||1)),lang:v.lang==="ar"?"ar":"fr",bests:v.bests||{}}));
   activeId=profiles.some(v=>v.id===saved.activeId)?saved.activeId:profiles[0].id;
  }
 }catch{}
@@ -27,7 +27,7 @@ const urlStage=new URLSearchParams(location.search).get("stage");
 const requestedStage=STAGE_ALIASES[urlStage]||urlStage;
 if(STAGES.includes(requestedStage))p.stageId=requestedStage;
 function onPitch(){return p.stageId==="stadium"}
-function recordKey(){return p.stageId==="city"?p.level:p.stageId+"-"+p.level}
+function recordKey(){return p.stageId==="city"?p.level:(p.stageId==="hay"?"facteur":p.stageId)+"-"+p.level}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({profiles,activeId}))}catch{}}
 const number=n=>p.lang==="ar"?String(n).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[+d]):String(n);
 const nameOf=profile=>profile.name||COPY[profile.lang].defaultName;
@@ -41,9 +41,9 @@ function audioSeconds(id){
  return (typeof QUESTION_VOICE_SECONDS==="undefined"?0:QUESTION_VOICE_SECONDS[p.lang+"-"+id])||0;
 }
 function gateTime(q){
- const voice=p.voice?audioSeconds(q.voiceId||q.id):0;
- const pattern=q.pattern?LessonCues.phrase(q.pattern).length+.25:0;
- const timeNeededBeforeAnswer=voice+pattern+1.5+p.slow;
+ const reading=q.cardText ? q.cardText.split(/\s+/).length*.34+2.5 : 0;
+ const voice=p.voice?(audioSeconds(q.voiceId||q.id)||reading+2):0;
+ const timeNeededBeforeAnswer=Math.max(reading,voice)+1.5+p.slow;
  return Math.max(gateTimes[p.slow],timeNeededBeforeAnswer/.88);
 }
 function displayMath(text){
@@ -55,7 +55,7 @@ function introTime(){
  const opening=roadLayout(STAGES.indexOf(p.stageId),0);
  const beforeQuiz=opening.count*opening.segmentTime;
  // Give the longer bilingual control instructions room on quick starts.
- const voiceLength=audioSeconds(voiceId("go"));
+ const voiceLength=audioSeconds(voiceId("go"))||((copy.briefing||"").split(/\s+/).length*.45+1);
  return p.voice?Math.max(3,voiceLength+.3-beforeQuiz):3;
 }
 function routeQuestions(){
@@ -99,6 +99,7 @@ let voicePlayer=new Audio(),voiceRun=0;
 function silence(){voiceRun++;voicePlayer.onerror=null;voicePlayer.pause();if(window.speechSynthesis){window.speechSynthesis.cancel();if(window.speechSynthesis.paused)window.speechSynthesis.resume()}}
 function say(id,text,preview=false){silence();if(!p.voice&&!preview)return;const token=voiceRun;let handled=false;
  const fallback=()=>{if(handled||token!==voiceRun||!window.speechSynthesis)return;handled=true;const msg=new SpeechSynthesisUtterance(text);msg.lang=p.lang==="ar"?"ar":"fr-FR";msg.rate=.92;const v=window.speechSynthesis.getVoices().find(v=>v.lang.startsWith(p.lang));if(v)msg.voice=v;window.speechSynthesis.speak(msg)};
+ if(!audioSeconds(id)){fallback();return}
  voicePlayer.src="audio/"+p.lang+"-"+id+".mp3";voicePlayer.onerror=fallback;voicePlayer.play().catch(fallback)
 }
 const base=()=>({mode:"home",stageId:p.stageId,shot:null,rewardAt:null,clock:0,strideClock:0,runPace:1,stumble:0,distance:0,progress:0,lit:0,visualLane:0,targetLane:0,jump:0,slide:0,shake:0,event:null,points:0,correct:0,time:0,step:-1,noticeTime:0});
@@ -138,14 +139,13 @@ function makeSequence(){
 }
 function start(){
  if(!ready)return;silence();gesture=null;g=base();g.mode="running";seq=makeSequence();
- if(p.stageId==="hay"&&p.voice)LessonCues.enableSound();
  g.duration=seq.at(-1).offset+seq.at(-1).len;
  visible("running");$("quiz").hidden=true;$("notice").hidden=true;$("progress").style.width="0";hud();advance();last=performance.now();
 }
 function voiceId(kind){
  if(kind==="go"&&OPERATION_INTRO_IDS[p.stageId])return OPERATION_INTRO_IDS[p.stageId];
  if(p.stageId==="city")return kind;
- return p.stageId+"-"+kind;
+ return (p.stageId==="hay"?"facteur":p.stageId)+"-"+kind;
 }
 function showMoves(step){
  const strip=$("moveSequence");
@@ -190,11 +190,6 @@ function advance(){
   const lastPlatform=p.stageId==="station"&&seq[g.step+1]?.kind==="finish";
   $("tip").textContent=lastPlatform?(p.lang==="ar"?"اختر الإجابة التي تقود إلى رصيف القطار":"Choisis la réponse qui mène au quai du train"):copy.lane;
   g.event={type:"gate",options:q.options.map(number),q,stacks:q.stacks,per:q.per,z:.63,resolved:false};
-  if(q.pattern){
-   g.event.phrase=LessonCues.phrase(q.pattern);g.event.nextBeat=0;
-   g.event.beatStart=(p.voice?audioSeconds(q.voiceId||q.id):0)+.25;
-   g.event.waitedForVoice=0;
-  }
   if(q.passengers!==undefined){g.passengers=q.passengers;g.cabins=q.cabins}
   say(q.voiceId||q.id,q.spoken||q.expression);
  }else{
@@ -240,18 +235,13 @@ function tick(dt){
  g.clock+=dt;if(g.mode!=="running")return;
  const s=seq[g.step], travel=s.kind==="road"&&g.stumble>0?.58:1;
  g.time+=dt;
- let nextElapsed=g.elapsedStep+dt*travel;
- const rhythm=g.event;
- // On a slow mobile connection the first sound may arrive after the
- // animation. Let the spoken question finish before playing the motif.
- if(rhythm?.phrase&&p.voice&&rhythm.nextBeat===0&&nextElapsed>=rhythm.beatStart){
-  const narrating=(typeof voicePlayer.readyState==="number"&&!voicePlayer.paused&&!voicePlayer.ended&&!voicePlayer.error)||window.speechSynthesis?.speaking;
-  if(narrating&&rhythm.waitedForVoice<5){
-   nextElapsed=rhythm.beatStart-.001;
-   rhythm.waitedForVoice+=dt;
-  }
+ g.elapsedStep+=dt*travel;
+ // Give a slow device voice time to finish the directions before the child chooses a door.
+ if(s.kind==="gate" && !g.event?.resolved && s.q.cardText && p.voice &&
+    window.speechSynthesis?.speaking && g.elapsedStep>s.len*.70 && (s.voiceWait||0)<12){
+  g.elapsedStep=s.len*.70;
+  s.voiceWait=(s.voiceWait||0)+dt;
  }
- g.elapsedStep=nextElapsed;
  g.progress=cap((s.offset+g.elapsedStep)/g.duration,0,1);$("progress").style.width=100*g.progress+"%";
  g.runPace=s.pace*travel;g.strideClock+=dt*g.runPace;
  const meter=number(g.runPace.toFixed(2).replace(".",p.lang==="fr"?",":"٫"))+"×";
@@ -262,13 +252,8 @@ function tick(dt){
  for(const key of ["jump","slide"])if(g[key]>0){g[key]+=dt/(key==="jump"?.95:1.12);if(g[key]>=1)g[key]=0}
  if(g.noticeTime>0){g.noticeTime-=dt;if(g.noticeTime<=0)$("notice").hidden=true}
  const u=g.elapsedStep/s.len;
- if(p.stageId==="hay"&&(s.kind==="road"||s.kind==="finish")){
-  const slot=Math.floor(g.time/.29);
-  if(slot!==g.musicSlot){g.musicSlot=slot;LessonCues.ensemble(g.correct,slot,p.voice)}
- }
  if(g.event){
   const e=g.event,t=u/(s.kind==="gate"?.88:.8);
-  if(e.phrase&&!e.resolved)LessonCues.updatePattern(e,g.elapsedStep-e.beatStart,p.voice);
   e.z=s.kind==="gate"?.63+.37*Math.pow(t,1.85):.10+.90*Math.pow(t,1.95);
   if(t>=1&&!e.resolved)resolve(s,e);
   if(e.z>1.35)g.event=null;
@@ -283,7 +268,6 @@ function pause(){
  g.mode="paused";gesture=null;
  g.resumeClip=p.voice&&!voicePlayer.paused&&!voicePlayer.ended&&!voicePlayer.error;
  voicePlayer.pause();
- if(p.stageId==="hay")LessonCues.quiet();
  if(window.speechSynthesis?.speaking)window.speechSynthesis.pause();
  $("break").showModal();
 }
@@ -292,7 +276,6 @@ function resume(){
  $("break").close();g.mode="running";last=performance.now();
  if(window.speechSynthesis?.paused)window.speechSynthesis.resume();
  if(g.resumeClip)voicePlayer.play().catch(()=>{});
- if(p.stageId==="hay"&&p.voice)LessonCues.enableSound();
  g.resumeClip=false;
 }
 function home(){if($("break").open)$("break").close();silence();g=base();refresh();visible("home")}

@@ -165,9 +165,12 @@ function newMissionQuestions(stageId,level,lang){
  const offsets=level<=2?[-3,-2,-1,1,2,3]:[-10,-5,-3,-2,-1,1,2,3,5,10];
  return Array.from("abcde",(letter,i)=>{
   const q=make(level,i,lang==="ar");
-  const distractors=shuffled(offsets).map(d=>q.answer+d)
-   .filter(n=>n>=0&&n<=ceiling).slice(0,2);
-  const id=stageId+"-"+level+letter;
+  // All three postal candidates are real addresses on the same side of the street.
+  const steps=q.postalDoor?[-6,-4,-2,2,4,6]:offsets;
+  const minimum=q.postalDoor?1:0;
+  const distractors=shuffled(steps).map(d=>q.answer+d)
+   .filter(n=>n>=minimum&&n<=ceiling).slice(0,2);
+  const id=(q.postalDoor?"facteur":stageId)+"-"+level+letter;
   const solution=q.solution||(q.expression.includes("□")?q.expression.replace("□",String(q.answer)):q.expression+" = "+q.answer);
   return {...q,id,voiceId:q.voiceId||id,solution,options:shuffled([q.answer,...distractors])};
  });

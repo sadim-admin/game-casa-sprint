@@ -34,6 +34,15 @@ const Scene=(()=>{
   c.fillStyle = "#fff5d7";
   for (let lane = -1; lane <= 1; lane++){
    const x = xAt(lane, depth);
+   if(event.q.postalDoor){
+    const dw=width*.70,dh=height*.69,dx=x-dw/2,dy=groundY-dh;
+    const shade=["#22665e","#874f34","#35678a"][lane+1];
+    box(dx,dy,dw,dh,Math.max(2,dw*.12),shade);
+    path([[x,dy+dh*.10],[x,groundY]],"#efce885c",Math.max(1,dw*.021));
+    box(x-dw*.21,dy+dh*.43,dw*.42,dh*.052,1,"#efcc80");
+    box(x-dw*.16,dy+dh*.445,dw*.32,dh*.019,1,"#324941");
+    box(x+dw*.26,dy+dh*.61,dw*.073,dh*.05,2,"#f4c470");
+   }
    c.drawImage(arch, x - width / 2, top, width, height);
    c.fillText(event.options[lane + 1], x, plaqueY, width * .59);
   }

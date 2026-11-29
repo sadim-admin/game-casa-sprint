@@ -34,17 +34,21 @@ const COURSE_ROADS = [
   spacing: 4.25,
   rounds: [["dodge","slide","jump"], ["jump","dodge","slide"], ["dodge","jump","dodge"], ["slide","dodge","jump","slide"], ["dodge","jump","slide","dodge"]]
  },
- { // Hay: repeat pairs of movements like a percussion phrase.
+ { // Hay: cross the lanes to reach the next mailbox.
   spacing: 4.2,
   rounds: [["jump","slide","jump"], ["dodge","jump","dodge"], ["slide","jump","slide","jump"], ["dodge","slide","dodge","slide"], ["jump","dodge","jump","dodge"]]
- },
- { // Backstage: alternate floor props, curtains and costume racks.
-  spacing: 4.15,
-  rounds: [["dodge","jump","slide"], ["slide","dodge","slide","jump"], ["jump","slide","dodge","jump"], ["dodge","jump","dodge","slide"], ["slide","jump","slide","dodge"]]
  },
  { // Sindibad: four-beat combinations on the way to each boarding gate.
   spacing: 4.1,
   rounds: [["dodge","jump","slide","dodge"], ["jump","slide","dodge","jump"], ["slide","dodge","jump","slide"], ["dodge","slide","jump","dodge"], ["jump","dodge","slide","dodge"]]
+ },
+ { // Workshop: clear racks and workbenches in increasingly long combinations.
+  spacing: 4.0,
+  rounds: [["jump","dodge","slide","jump"], ["slide","jump","dodge","dodge"], ["dodge","slide","jump","dodge"], ["dodge","jump","slide","dodge","jump"], ["jump","dodge","slide","jump","dodge"]]
+ },
+ { // Garden: connect all three gestures through five closely spaced beds.
+  spacing: 3.9,
+  rounds: [["slide","jump","dodge","slide","dodge"], ["dodge","jump","slide","dodge","jump"], ["jump","slide","dodge","jump","slide"], ["dodge","slide","jump","dodge","slide"], ["slide","dodge","jump","slide","dodge"]]
  }
 ];
 
