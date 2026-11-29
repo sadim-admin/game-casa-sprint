@@ -8,10 +8,11 @@ const Routes = (() => {
   station: {sky:"#b6c7cc",ground:"#b0a798",accent:"#225c85",rail:"#ffeea1",jump:"case",dodge:"luggage"},
   habous: {sky:"#86bcdc",ground:"#cf9972",accent:"#186f86",rail:"#f7ce87",jump:"crates",dodge:"tiles"},
   hay: {sky:"#83bfda",ground:"#c98868",accent:"#c45c2a",rail:"#f6ba54",jump:"crates",dodge:"mail"},
-  "atelier-velos": {sky:"#8acddf",ground:"#c58659",accent:"#167977",rail:"#edc680",jump:"crates",dodge:"cycle"},
-  "jardin-partage": {sky:"#86c6de",ground:"#ba9c73",accent:"#387d50",rail:"#e9bf71",jump:"bench",dodge:"planter"},
+  "atelier-velos": {destination:"sidi-moumen-atelier",sky:"#8acddf",ground:"#c58659",accent:"#167977",rail:"#edc680",jump:"crates",dodge:"cycle"},
+  "jardin-partage": {destination:"anfa-potager",sky:"#86c6de",ground:"#ba9c73",accent:"#387d50",rail:"#e9bf71",jump:"bench",dodge:"planter"},
   sindibad: {sky:"#db9db7",ground:"#c08478",accent:"#288d92",rail:"#ffdf80",jump:"crates",dodge:"kiosk"}
  };
+ const flowerColors = ["#efb9a1","#f5d770","#d3b9df","#fcf0d6","#f5a2a5"];
  const plates = new Map();
  const colors = ["#ffb43e","#de5342","#27a393","#4268aa","#ab669d"];
  function plateFor(id){
@@ -241,7 +242,12 @@ const Routes = (() => {
     stroke(ctx,"#386e3e",size*.067,[[px,y],[px,top]]);
     oval(ctx,"#539347",px-size*.08,top+size*.09*grown,size*.12*grown,size*.06*grown);
     oval(ctx,"#82b757",px+size*.07,top,size*.11*grown,size*.07*grown);
-    oval(ctx,i%2?"#e8ac49":"#dc6446",px,top+size*.15*grown,size*.062*grown,size*.072*grown);
+    const radius=size*.095*grown;
+    for(let k=0;k<5;k++){
+     const angle=k*Math.PI*2/5-Math.PI/2;
+     oval(ctx,flowerColors[i],px+Math.cos(angle)*radius,top+Math.sin(angle)*radius,radius*.73,radius*.76);
+    }
+    oval(ctx,"#ffbc4f",px,top,radius*.59,radius*.59);
    }
   }
  }
@@ -338,6 +344,7 @@ const Routes = (() => {
  }
  function drawScenery(ctx,w,h,xAt,yAt,g){
   const id=g.stageId,style=styles[id],im=plateFor(id);
+  const destination=style.destination?plateFor(style.destination):null;
   let zoom=1+.07*(g.progress||0),pivotX=.5;
   if(im.complete&&im.naturalWidth){
    if(id==="station"&&(g.arriving||g.mode==="results")){
@@ -354,6 +361,12 @@ const Routes = (() => {
    if(!stationLayers){
     ctx.save();ctx.translate(w*pivotX*(1-zoom),h*.43*(1-zoom));ctx.scale(zoom,zoom);
     if(!(id==="sindibad"&&g.mode!=="home"&&drawWheel(ctx,w,h,g)))ctx.drawImage(im,0,0,w,h);
+    if(destination?.complete&&destination.naturalWidth&&g.progress>.57){
+     // The second half of each run takes place at its destination.
+     const t=Math.min(1,(g.progress-.57)/.12);
+     ctx.globalAlpha=t*t*(3-2*t);
+     ctx.drawImage(destination,0,0,w,h);
+    }
     ctx.restore();
    }
   }else{

@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const icons={sliders:'<path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>',pause:'<path d="M8 5v14m8-14v14" stroke-width="4"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>'};
 document.querySelectorAll("[data-icon]").forEach(el=>el.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">'+icons[el.dataset.icon]+'</svg>');
 const STAGES = ["city","stadium","corniche","port","market","park","station","habous","hay","sindibad","atelier-velos","jardin-partage"];
-const STAGE_ALIASES = {stade:"stadium",marche:"market",parc:"park",gare:"station","hay-mohammadi":"hay",theatre:"sindibad"};
+const STAGE_ALIASES = {stade:"stadium",marche:"market",parc:"park",gare:"station","hay-mohammadi":"hay","sidi-moumen":"atelier-velos",anfa:"jardin-partage",theatre:"sindibad"};
 const STAGE_ART = {city:"background",stadium:"pitch"};
 const SPEED_NAMES = ["paceEasy","paceSport","paceSprint"];
 const MOVE_SYMBOLS = {jump:"↑",slide:"↓",dodge:"↔"};
@@ -75,7 +75,7 @@ function buildPicker(){
   button.setAttribute("aria-pressed",String(id===p.stageId));
   const image=document.createElement("img");image.alt="";image.src="art/"+(STAGE_ART[id]||id)+".webp";
   const caption=document.createElement("span"),title=document.createElement("strong"),desc=document.createElement("small");
-  title.textContent=words.title;desc.textContent=words.goalText;caption.append(title,desc);
+  title.textContent=words.title;desc.textContent=words.challenge||words.goalText;caption.append(title,desc);
   const order=document.createElement("b");order.className="ordinal";order.textContent=number(i+1)+"/"+number(STAGES.length);
   button.append(image,caption,order);return button;
  });
