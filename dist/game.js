@@ -29,7 +29,6 @@ if(STAGES.includes(requestedStage))p.stageId=requestedStage;
 function onPitch(){return p.stageId==="stadium"}
 function recordKey(){return p.stageId==="city"?p.level:(p.stageId==="hay"?"facteur":p.stageId)+"-"+p.level}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({profiles,activeId}))}catch{}}
-const number=n=>p.lang==="ar"?String(n).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[+d]):String(n);
 const nameOf=profile=>profile.name||COPY[profile.lang].defaultName;
 function stageCopy(id){
  const baseCopy=COPY[p.lang];
@@ -47,9 +46,11 @@ function gateTime(q){
  return Math.max(gateTimes[p.slow],timeNeededBeforeAnswer/.88);
 }
 function displayMath(text){
- // Arabic-Indic digits are weak RTL characters. Keep each clock or numeral
- // in the same place relative to the operators as in the recorded exercise.
- return p.lang==="ar"?text.replace(/\d+(?::\d+)?/g,v=>"\u200e"+number(v)+"\u200e"):text;
+ // Anchor clocks and operands to keep mixed Arabic math in reading order.
+ return p.lang==="ar"?text.replace(/\d+(?::\d+)?/g,v=>"\u200e"+v+"\u200e"):text;
+}
+function inlineMath(text){
+ return p.lang==="ar"?"\u2066"+text+"\u2069":text;
 }
 function introTime(){
  const opening=roadLayout(STAGES.indexOf(p.stageId),0);
@@ -76,7 +77,7 @@ function buildPicker(){
   const image=document.createElement("img");image.alt="";image.src="art/"+(STAGE_ART[id]||id)+".webp";
   const caption=document.createElement("span"),title=document.createElement("strong"),desc=document.createElement("small");
   title.textContent=words.title;desc.textContent=words.challenge||words.goalText;caption.append(title,desc);
-  const order=document.createElement("b");order.className="ordinal";order.textContent=number(i+1)+"/"+number(STAGES.length);
+  const order=document.createElement("b");order.className="ordinal";order.dir="ltr";order.textContent=(i+1)+"/"+STAGES.length;
   button.append(image,caption,order);return button;
  });
  $("missions").replaceChildren(...items);
@@ -85,17 +86,17 @@ function refresh(){
  copy=stageCopy(p.stageId);document.documentElement.lang=p.lang;document.documentElement.dir=p.lang==="ar"?"rtl":"ltr";
  document.querySelectorAll("[data-t]").forEach(el=>el.textContent=copy[el.dataset.t]);
  document.querySelectorAll("[data-label]").forEach(el=>el.setAttribute("aria-label",copy[el.dataset.label]));
- $("level").replaceChildren(...copy.levels.map((v,i)=>new Option(number(i+1)+" · "+v,i+1)));$("level").value=p.level;
+ $("level").replaceChildren(...copy.levels.map((v,i)=>new Option((i+1)+" · "+v,i+1)));$("level").value=p.level;
  $("newName").placeholder=copy.newName;$("playerSelect").replaceChildren(...profiles.map(person=>new Option(nameOf(person),person.id)));$("playerSelect").value=p.id;$("voice").checked=p.voice;
  $("sparkle").checked=p.sparkle;$("sparkleSample").disabled=!p.sparkle;
  $("vibration").checked=p.vibration;
  document.querySelectorAll("#lang button,#slow button,#speed button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(p[b.parentElement.id]))));
  g.stageId=p.stageId;
  $("missionGoal").textContent=copy.goalText;
- $("quick").textContent=copy.level+" "+number(p.level)+" · "+copy.levels[p.level-1];
+ $("quick").textContent=copy.level+" "+p.level+" · "+copy.levels[p.level-1];
  $("quickSpeed").textContent=copy.speedLabel+" · "+copy[SPEED_NAMES[p.speed]];$("quickSpeed").setAttribute("aria-label",copy.speedLabel+" · "+copy[SPEED_NAMES[p.speed]]);
- $("record").textContent=p.bests[recordKey()]==null?copy.first:copy.best+" · "+number(p.bests[recordKey()]);
- $("duration").textContent="≈ "+number(Math.round(overviewTime()/5)*5)+" "+copy.seconds;
+ $("record").textContent=p.bests[recordKey()]==null?copy.first:copy.best+" · "+p.bests[recordKey()];
+ $("duration").textContent="≈ "+(Math.round(overviewTime()/5)*5)+" "+copy.seconds;
 }
 let voicePlayer=new Audio(),voiceRun=0;
 function silence(){voiceRun++;voicePlayer.onerror=null;voicePlayer.pause();if(window.speechSynthesis){window.speechSynthesis.cancel();if(window.speechSynthesis.paused)window.speechSynthesis.resume()}}
@@ -110,16 +111,16 @@ const cap=(n,min,max)=>Math.max(min,Math.min(max,n));
 function visible(mode){$("home").hidden=mode!=="home";$("playing").hidden=!(mode==="running"||mode==="paused");$("results").hidden=mode!=="results";$("veil").style.opacity=mode==="running"||mode==="paused"?".25":"1"}
 function notice(msg,seconds=1.7){$("notice").textContent=msg;$("notice").hidden=false;g.noticeTime=seconds}
 function hud(){
- $("points").textContent=number(g.points);
+ $("points").textContent=String(g.points);
  const lights=$("lights"),route=NEW_MISSIONS[p.stageId];
  lights.classList.toggle("stadiumHud",onPitch());lights.classList.toggle("routeHud",!!route);
  if(onPitch()||route){
   const max=p.stageId==="corniche"?3:5;
-  const tally=(onPitch()?copy.goals:copy.reward)+" "+number(Math.min(g.correct,max))+" / "+number(max);
+  const tally=(onPitch()?copy.goals:copy.reward)+" "+inlineMath(Math.min(g.correct,max)+" / "+max);
   lights.textContent=tally;lights.setAttribute("aria-label",tally);return;
  }
  lights.innerHTML=[0,1,2].map(i=>'<i class="'+(i<g.lit?"on":"")+'"></i>').join("");
- lights.setAttribute("aria-label",copy.lightGoal+" "+number(g.lit)+"/"+number(3));
+ lights.setAttribute("aria-label",copy.lightGoal+" "+inlineMath(g.lit+"/3"));
 }
 function roadLayout(rank,round){
  return courseLayout(rank,round,p.speed);
@@ -186,13 +187,13 @@ function advance(){
   $("questionPrompt").textContent=q.prompt||copy.choose;
   const expression=$("expression");
   expression.dir=q.cardText?(p.lang==="ar"?"rtl":"ltr"):"ltr";
-  expression.textContent=q.cardText?number(q.cardText):displayMath(q.expression);
+  expression.textContent=q.cardText||displayMath(q.expression);
   expression.classList.toggle("storyText",!!q.cardText);
   expression.classList.toggle("longMath",!q.cardText&&q.expression.length>13);
   LessonCues.show(q,p.lang==="ar");
   const lastPlatform=p.stageId==="station"&&seq[g.step+1]?.kind==="finish";
   $("tip").textContent=lastPlatform?(p.lang==="ar"?"اختر الإجابة التي تقود إلى رصيف القطار":"Choisis la réponse qui mène au quai du train"):copy.lane;
-  g.event={type:"gate",options:q.options.map(number),q,stacks:q.stacks,per:q.per,z:.63,resolved:false};
+  g.event={type:"gate",options:q.options.map(String),q,stacks:q.stacks,per:q.per,z:.63,resolved:false};
   if(q.passengers!==undefined){g.passengers=q.passengers;g.cabins=q.cabins}
   say(q.voiceId||q.id,q.spoken||q.expression);
  }else{
@@ -202,9 +203,9 @@ function advance(){
 function finish(){
  g.mode="results";g.event=null;g.progress=1;
  const key=recordKey(),best=Math.max(g.points,p.bests[key]||0);p.bests[key]=best;save();
- $("totalScore").textContent=number(g.points);
- $("correct").textContent=number(g.correct)+" / "+number(5);$("best").textContent=number(best);
- $("resultProfile").textContent=nameOf(p)+" · "+copy.level+" "+number(p.level);
+ $("totalScore").textContent=String(g.points);
+ $("correct").textContent=g.correct+" / 5";$("best").textContent=String(best);
+ $("resultProfile").textContent=nameOf(p)+" · "+copy.level+" "+p.level;
  const next=STAGES[STAGES.indexOf(p.stageId)+1];
  $("nextStage").hidden=!next;
  if(next)$("nextStage").textContent=copy.next+" · "+stageCopy(next).title;
@@ -229,12 +230,12 @@ function resolve(s,e){
   if(ok){
    g.correct++;g.lit=Math.min(3,g.correct);g.rewardAt=g.time;g.points+=10;
    if(p.sparkle)SparkleSound.play();
-   notice((onPitch()?copy.goal+"  ":"")+"＋"+number(10)+"  ·  "+solution,2.4);
-  }else if(missed){notice(copy.miss+"  ·  "+number(0))}
+   notice((onPitch()?copy.goal+"  ":"")+inlineMath("＋10")+"  ·  "+solution,2.4);
+  }else if(missed){notice(copy.miss+"  ·  0")}
   else{
    vibrate([32,48,32]);
    const loss=Math.min(5,g.points);g.points-=loss;
-   notice((onPitch()?copy.offTarget:(p.lang==="ar"?"إجابة خاطئة":"Réponse incorrecte"))+"  ·  "+(loss?"−"+number(loss)+"  ·  ":"")+solution,2.7);
+   notice((onPitch()?copy.offTarget:(p.lang==="ar"?"إجابة خاطئة":"Réponse incorrecte"))+"  ·  "+(loss?inlineMath("−"+loss)+"  ·  ":"")+solution,2.7);
   }
   $("quiz").hidden=true;$("tip").textContent="";hud();return;
  }
@@ -257,7 +258,7 @@ function tick(dt){
  }
  g.progress=cap((s.offset+g.elapsedStep)/g.duration,0,1);$("progress").style.width=100*g.progress+"%";
  g.runPace=s.pace*travel;g.strideClock+=dt*g.runPace;
- const meter=number(g.runPace.toFixed(2).replace(".",p.lang==="fr"?",":"٫"))+"×";
+ const meter=g.runPace.toFixed(2).replace(".",p.lang==="fr"?",":"٫")+"×";
  if($("paceValue").textContent!==meter)$("paceValue").textContent=meter;
  g.distance+=dt*g.runPace*(s.kind==="gate"?1:1.2);
  g.visualLane+=(g.targetLane-g.visualLane)*(1-Math.exp(-dt*15));

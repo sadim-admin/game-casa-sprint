@@ -264,14 +264,14 @@ const Routes = (() => {
    rect(ctx,"#244944ed",x-unit*3,y-unit*1.3,unit*6,unit*2.2,unit*.48);
    passenger(ctx,x-unit*1.85,y+unit*.26,unit,0);
    ctx.textAlign="center";ctx.font="bold "+Math.round(unit*1.15)+"px system-ui";ctx.fillStyle="#ffe7a5";
-   ctx.fillText("× "+number(count),x+unit*.58,y+unit*.23);
+   ctx.fillText("× "+count,x+unit*.58,y+unit*.23);
    return;
   }
   const cols=Math.min(5,count),rows=Math.ceil(count/5);
   rect(ctx,"#244944ed",x-(cols+.8)*unit*.55,y-unit,unit*(cols+.8)*1.1,unit*(rows*1.4+1.15),unit*.5);
   for(let i=0;i<count;i++)passenger(ctx,x+(i%5-(cols-1)/2)*unit*1.08,y+(Math.floor(i/5)*1.37+.15)*unit,unit,i);
   ctx.textAlign="center";ctx.font="bold "+Math.round(unit*.98)+"px system-ui";ctx.fillStyle="#ffe7a5";
-  ctx.fillText(number(count),x,y+unit*(rows*1.38+.02));
+  ctx.fillText(String(count),x,y+unit*(rows*1.38+.02));
  }
  function drawWheel(ctx,w,h,g){
   const empty=plateFor("sindibad-clear"),car=plateFor("sindibad-gondola"),front=plateFor("sindibad-front");

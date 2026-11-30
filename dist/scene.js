@@ -50,7 +50,7 @@ const Scene=(()=>{
   }
   if(award){
    c.fillStyle="#fff9e9";c.direction="ltr";c.font="bold "+size*.58+"px system-ui, sans-serif";
-   c.fillText("+"+number(10),left+size*1.72,y+size*.025);
+   c.fillText("+10",left+size*1.72,y+size*.025);
   }
   c.restore();
  }
