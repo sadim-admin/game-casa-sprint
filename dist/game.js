@@ -13,7 +13,7 @@ const MOVE_NAMES = {
 };
 const gateTimes = [7.1,8.4,12];
 const KEY="casa-sprint-profiles-v1";
-const fresh=()=>({id:"first",name:"",lang:"fr",level:1,slow:1,speed:1,voice:true,stageId:"city",bests:{}});
+const fresh=()=>({id:"first",name:"",lang:"fr",level:1,slow:1,speed:1,voice:true,vibration:true,stageId:"city",bests:{}});
 let profiles=[fresh()],activeId="first";
 try{
  const saved=JSON.parse(localStorage.getItem(KEY));
@@ -87,6 +87,7 @@ function refresh(){
  document.querySelectorAll("[data-label]").forEach(el=>el.setAttribute("aria-label",copy[el.dataset.label]));
  $("level").replaceChildren(...copy.levels.map((v,i)=>new Option(number(i+1)+" · "+v,i+1)));$("level").value=p.level;
  $("newName").placeholder=copy.newName;$("playerSelect").replaceChildren(...profiles.map(person=>new Option(nameOf(person),person.id)));$("playerSelect").value=p.id;$("voice").checked=p.voice;
+ $("vibration").checked=p.vibration;
  document.querySelectorAll("#lang button,#slow button,#speed button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(p[b.parentElement.id]))));
  g.stageId=p.stageId;
  $("missionGoal").textContent=copy.goalText;
@@ -207,10 +208,18 @@ function finish(){
  if(next)$("nextStage").textContent=copy.next+" · "+stageCopy(next).title;
  $("replay").className=next?"secondary":"start";visible("results");say(voiceId("finish"),copy.arrived);
 }
+function vibrate(pattern){
+ if(!p.vibration || typeof navigator.vibrate!=="function")return;
+ try{navigator.vibrate(pattern)}catch{/* An embedded browser may decline haptics. */}
+}
 function resolve(s,e){
+ if(e.resolved)return;
  e.resolved=true;
  if(s.kind==="gate"){
   const lane=Math.round(g.visualLane),missed=Math.abs(lane-g.visualLane)>.29,ok=!missed&&s.q.options[lane+1]===s.q.answer;
+  e.chosenLane=missed?null:lane;
+  e.answerLane=s.q.options.indexOf(s.q.answer)-1;
+  e.resolvedAt=g.time;
   if(onPitch())g.shot={time:g.time,lane,origin:g.visualLane,goal:ok};
   if(s.q.passengersAfter!==undefined)g.passengers=s.q.passengersAfter;
   if(s.q.cabins>0)g.boarded=true;
@@ -220,6 +229,7 @@ function resolve(s,e){
    notice((onPitch()?copy.goal+"  ":"")+"＋"+number(10)+"  ·  "+solution,2.4);
   }else if(missed){notice(copy.miss+"  ·  "+number(0))}
   else{
+   vibrate([32,48,32]);
    const loss=Math.min(5,g.points);g.points-=loss;
    notice((onPitch()?copy.offTarget:(p.lang==="ar"?"إجابة خاطئة":"Réponse incorrecte"))+"  ·  "+(loss?"−"+number(loss)+"  ·  ":"")+solution,2.7);
   }
@@ -227,7 +237,7 @@ function resolve(s,e){
  }
  const blocked=s.type==="dodge"?s.blockedLanes.includes(Math.round(g.visualLane)):s.fullWidth||Math.abs(g.visualLane-s.lane)<.48;
  const cleared=s.type==="jump"?Math.sin(g.jump*Math.PI)>.31:s.type==="slide"&&inLowSlide(g.slide);
- if(blocked&&!cleared){g.shake=.55;g.stumble=.85;notice(copy.stumble,1.2)}
+ if(blocked&&!cleared){g.shake=.55;g.stumble=.85;vibrate(85);notice(copy.stumble,1.2)}
  else notice(copy.cleared,.75);
  $("tip").textContent="";
 }
@@ -287,6 +297,7 @@ function addProfile(){const name=$("newName").value.trim();if(!name){$("newName"
 $("confirmAdd").onclick=addProfile;$("newName").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addProfile()}};
 for(const id of ["speed","slow","lang"])$(id).onclick=e=>{if(!e.target.matches("button"))return;const value=e.target.dataset.v;p[id]=id==="lang"?value:+value;save();refresh()};
 $("sample").onclick=()=>say("1a",p.lang==="ar"?"كم يساوي ثلاثة زائد أربعة؟":"Combien font trois plus quatre ?",true);$("sheet").addEventListener("close",silence);
+$("vibration").onchange=e=>{p.vibration=e.target.checked;save()};
 $("voice").onchange=e=>{p.voice=e.target.checked;save();refresh()};$("level").onchange=e=>{p.level=+e.target.value;save();refresh()};
 function selectStage(id){
  if(!STAGES.includes(id))return;

@@ -5,7 +5,8 @@ const Scene=(()=>{
  const bg=load("background"), stadium=load("stadium"), runners=[0,1,2,3].map(i=>load("runner"+i));
  const pitch=load("pitch"), tunnel=load("tunnel");
  const arch=load("answer-arch"), crouch=load("crouch"), slidePose=load("slide");
- const ready=Promise.all([bg,arch,crouch,slidePose,pitch,tunnel,...runners].map(im=>im.decode()));
+ const cheer=load("runner-cheer");
+ const ready=Promise.all([bg,arch,crouch,slidePose,cheer,pitch,tunnel,...runners].map(im=>im.decode()));
  let w=0,h=0,dpr=0,paving=null;
  function makePaving(){
   const tile=document.createElement("canvas");tile.width=640;tile.height=260;const a=tile.getContext("2d");
@@ -19,7 +20,41 @@ const Scene=(()=>{
  function box(x,y,width,height,r,fill){c.fillStyle=fill;c.beginPath();c.roundRect(x,y,width,height,r);c.fill()}
  function path(points,stroke,line){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.strokeStyle=stroke;c.lineWidth=line;c.stroke()}
  function diamond(x,y,r,col){poly([[x-r,y],[x,y-r],[x+r,y],[x,y+r]],col)}
- function drawGates(event, depth, runnerHeight, xAt, groundY){
+ function drawGateResult(x,top,width,height,correct,award){
+  const ink=correct?"#0c634c":"#9d3536";
+  const rim=correct?"#aff9cd":"#ffe0cf";
+  c.save();
+  // Trace the inside edge of the actual arch, leaving its number and doorway readable.
+  c.beginPath();
+  c.moveTo(x-width*.40,top+height*.96);
+  c.lineTo(x-width*.40,top+height*.46);
+  c.bezierCurveTo(x-width*.40,top+height*.22,x+width*.40,top+height*.22,x+width*.40,top+height*.46);
+  c.lineTo(x+width*.40,top+height*.96);
+  c.lineCap="round";c.lineJoin="round";
+  c.strokeStyle=ink;c.lineWidth=Math.max(4,width*.051);c.stroke();
+  c.strokeStyle=rim;c.lineWidth=Math.max(2,width*.022);c.stroke();
+
+  const size=Math.max(23,Math.min(38,width*.25));
+  const badgeWidth=award?size*2.65:size*1.22;
+  const y=top+height*.009;
+  const left=x-badgeWidth/2;
+  box(left,y-size/2,badgeWidth,size,size/2,ink);
+  c.strokeStyle=rim;c.lineWidth=2;c.stroke();
+  const markX=award?left+size*.63:x;
+  const radius=size*.19;
+  if(correct){
+   path([[markX-radius,y],[markX-radius*.2,y+radius*.78],[markX+radius*1.22,y-radius*.85]],"#fff9e9",size*.10);
+  }else{
+   path([[markX-radius,y-radius],[markX+radius,y+radius]],"#fff9e9",size*.10);
+   path([[markX+radius,y-radius],[markX-radius,y+radius]],"#fff9e9",size*.10);
+  }
+  if(award){
+   c.fillStyle="#fff9e9";c.direction="ltr";c.font="bold "+size*.58+"px system-ui, sans-serif";
+   c.fillText("+"+number(10),left+size*1.72,y+size*.025);
+  }
+  c.restore();
+ }
+ function drawGates(event, depth, runnerHeight, xAt, groundY, age){
   // The clear opening occupies 74% of the texture height. At depth 1 its
   // apex should clear the standing runner by a quarter of his height.
   const height = runnerHeight * 1.25 * depth / .74;
@@ -31,9 +66,13 @@ const Scene=(()=>{
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.font = "900 " + fontSize + "px system-ui, sans-serif";
-  c.fillStyle = "#fff5d7";
+  if(event.resolved)c.globalAlpha=Math.max(0,Math.min(1,(1.15-age)/.23));
   for (let lane = -1; lane <= 1; lane++){
    const x = xAt(lane, depth);
+   const correct=event.resolved&&lane===event.answerLane;
+   const chosen=event.resolved&&lane===event.chosenLane;
+   c.save();
+   if(event.resolved&&!correct&&!chosen)c.globalAlpha*=.30;
    if(event.q.postalDoor){
     const dw=width*.70,dh=height*.69,dx=x-dw/2,dy=groundY-dh;
     const shade=["#22665e","#874f34","#35678a"][lane+1];
@@ -44,7 +83,10 @@ const Scene=(()=>{
     box(x+dw*.26,dy+dh*.61,dw*.073,dh*.05,2,"#f4c470");
    }
    c.drawImage(arch, x - width / 2, top, width, height);
+   c.fillStyle="#fff5d7";
    c.fillText(event.options[lane + 1], x, plaqueY, width * .59);
+   if(correct||chosen)drawGateResult(x,top,width,height,correct,correct&&chosen);
+   c.restore();
   }
   c.restore();
  }
@@ -102,7 +144,9 @@ const Scene=(()=>{
   function drawRunner(){
    const running = g.mode === "running" || g.mode === "paused";
    let sprite = runners[running ? Math.floor((g.strideClock ?? t) * 9) % runners.length : 0];
+   const cheering=running && g.event?.type==="gate" && g.rewardAt!==null && g.time-g.rewardAt<.55;
    if(g.slide > 0) sprite = inLowSlide(g.slide) ? slidePose : crouch;
+   else if(cheering && !g.jump) sprite=cheer;
    // Every pose has the same 500-pixel ground-registered frame height and
    // head scale. Extra transparent space above a bent pose preserves its size.
    const width = runnerH * sprite.naturalWidth / runners[0].naturalHeight;
@@ -115,7 +159,9 @@ const Scene=(()=>{
   }
   function drawEvent(){if(!g.event)return;const e=g.event, z=e.z; if(z<.02||z>1.55)return;
    if(e.type==="gate"){
-    if(!onPitch||!e.resolved)drawGates(e,z,runnerH,xAt,yAt(z));
+    const age=e.resolved?g.time-e.resolvedAt:0;
+    const depth=e.resolved?1:z;
+    if(age<1.15)drawGates(e,depth,runnerH,xAt,yAt(depth),age);
    }else if(e.type==="dodge"){
     for(const lane of (e.blockedLanes || [e.lane]))Routes.drawObstacle(c,g.stageId,"dodge",xAt(lane,z),yAt(z),w*.0029*z,runnerH*z);
    }else{
@@ -128,10 +174,12 @@ const Scene=(()=>{
     }
    }
   }
-  if(!g.event||g.event.z<=1)drawEvent();
+  // Keep the resolved arch behind the celebration and the stadium shot.
+  const inFront=g.event && g.event.z>1 && !(g.event.type==="gate" && g.event.resolved);
+  if(!inFront)drawEvent();
   if(onPitch)TrainingPitch.drawBall(c,w,h,xAt,yAt,g);
   drawRunner();
-  if(g.event&&g.event.z>1)drawEvent();
+  if(inFront)drawEvent();
   if(onRoute)Routes.drawFinale(c,w,h,g);
   if(!onRoute&&!onPitch&&(g.mode==="results"||g.arriving)&&stadium.complete&&stadium.naturalWidth){
    c.globalAlpha=g.mode==="results"?1:Math.min(1,g.elapsedStep/3.2);c.drawImage(stadium,0,0,w,h);c.globalAlpha=1;
