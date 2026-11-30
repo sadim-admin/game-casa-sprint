@@ -13,7 +13,7 @@ const MOVE_NAMES = {
 };
 const gateTimes = [7.1,8.4,12];
 const KEY="casa-sprint-profiles-v1";
-const fresh=()=>({id:"first",name:"",lang:"fr",level:1,slow:1,speed:1,voice:true,vibration:true,stageId:"city",bests:{}});
+const fresh=()=>({id:"first",name:"",lang:"fr",level:1,slow:1,speed:1,voice:true,sparkle:true,vibration:true,stageId:"city",bests:{}});
 let profiles=[fresh()],activeId="first";
 try{
  const saved=JSON.parse(localStorage.getItem(KEY));
@@ -87,6 +87,7 @@ function refresh(){
  document.querySelectorAll("[data-label]").forEach(el=>el.setAttribute("aria-label",copy[el.dataset.label]));
  $("level").replaceChildren(...copy.levels.map((v,i)=>new Option(number(i+1)+" · "+v,i+1)));$("level").value=p.level;
  $("newName").placeholder=copy.newName;$("playerSelect").replaceChildren(...profiles.map(person=>new Option(nameOf(person),person.id)));$("playerSelect").value=p.id;$("voice").checked=p.voice;
+ $("sparkle").checked=p.sparkle;$("sparkleSample").disabled=!p.sparkle;
  $("vibration").checked=p.vibration;
  document.querySelectorAll("#lang button,#slow button,#speed button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(p[b.parentElement.id]))));
  g.stageId=p.stageId;
@@ -139,7 +140,8 @@ function makeSequence(){
  return result;
 }
 function start(){
- if(!ready)return;silence();gesture=null;g=base();g.mode="running";seq=makeSequence();
+ if(!ready)return;silence();SparkleSound.stop();if(p.sparkle)SparkleSound.unlock();
+ gesture=null;g=base();g.mode="running";seq=makeSequence();
  g.duration=seq.at(-1).offset+seq.at(-1).len;
  visible("running");$("quiz").hidden=true;$("notice").hidden=true;$("progress").style.width="0";hud();advance();last=performance.now();
 }
@@ -226,6 +228,7 @@ function resolve(s,e){
   const solution="\u2066"+displayMath(s.q.solution)+"\u2069";
   if(ok){
    g.correct++;g.lit=Math.min(3,g.correct);g.rewardAt=g.time;g.points+=10;
+   if(p.sparkle)SparkleSound.play();
    notice((onPitch()?copy.goal+"  ":"")+"＋"+number(10)+"  ·  "+solution,2.4);
   }else if(missed){notice(copy.miss+"  ·  "+number(0))}
   else{
@@ -275,7 +278,7 @@ function lane(n){if(g.mode==="running")g.targetLane=cap(n,-1,1)}
 function action(type){if(g.mode==="running"&&!g.slide&&!g.jump)g[type]=.001}
 function pause(){
  if(g.mode!=="running")return;
- g.mode="paused";gesture=null;
+ g.mode="paused";gesture=null;SparkleSound.stop();
  g.resumeClip=p.voice&&!voicePlayer.paused&&!voicePlayer.ended&&!voicePlayer.error;
  voicePlayer.pause();
  if(window.speechSynthesis?.speaking)window.speechSynthesis.pause();
@@ -284,11 +287,12 @@ function pause(){
 function resume(){
  if(g.mode!=="paused")return;
  $("break").close();g.mode="running";last=performance.now();
+ if(p.sparkle)SparkleSound.unlock();
  if(window.speechSynthesis?.paused)window.speechSynthesis.resume();
  if(g.resumeClip)voicePlayer.play().catch(()=>{});
  g.resumeClip=false;
 }
-function home(){if($("break").open)$("break").close();silence();g=base();refresh();visible("home")}
+function home(){SparkleSound.stop();if($("break").open)$("break").close();silence();g=base();refresh();visible("home")}
 function openSettings(){if(g.mode!=="home")return;$("newRow").hidden=true;$("newName").value="";refresh();$("sheet").showModal()}
 $("settingsBtn").onclick=$("quick").onclick=$("quickSpeed").onclick=openSettings;$("closeSettings").onclick=()=>$("sheet").close();$("settingsForm").onsubmit=e=>{e.preventDefault();$("sheet").close()};
 $("playerSelect").onchange=e=>{activeId=e.target.value;p=profiles.find(v=>v.id===activeId);$("newRow").hidden=true;save();refresh()};
@@ -296,7 +300,17 @@ $("addPlayer").onclick=()=>{$("newRow").hidden=false;$("newName").focus()};
 function addProfile(){const name=$("newName").value.trim();if(!name){$("newName").focus();return}p={...fresh(),id:crypto.randomUUID(),name,lang:p.lang};profiles.push(p);activeId=p.id;save();refresh();$("newRow").hidden=true;$("newName").value=""}
 $("confirmAdd").onclick=addProfile;$("newName").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addProfile()}};
 for(const id of ["speed","slow","lang"])$(id).onclick=e=>{if(!e.target.matches("button"))return;const value=e.target.dataset.v;p[id]=id==="lang"?value:+value;save();refresh()};
-$("sample").onclick=()=>say("1a",p.lang==="ar"?"كم يساوي ثلاثة زائد أربعة؟":"Combien font trois plus quatre ?",true);$("sheet").addEventListener("close",silence);
+$("sample").onclick=()=>{SparkleSound.stop();say("1a",p.lang==="ar"?"كم يساوي ثلاثة زائد أربعة؟":"Combien font trois plus quatre ?",true)};
+$("sparkleSample").onclick=async()=>{
+ silence();await SparkleSound.unlock();
+ if($("sheet").open&&p.sparkle)SparkleSound.play();
+};
+$("sheet").addEventListener("close",()=>{silence();SparkleSound.stop()});
+$("sparkle").onchange=e=>{
+ p.sparkle=e.target.checked;
+ if(!p.sparkle)SparkleSound.stop();
+ save();refresh();
+};
 $("vibration").onchange=e=>{p.vibration=e.target.checked;save()};
 $("voice").onchange=e=>{p.voice=e.target.checked;save();refresh()};$("level").onchange=e=>{p.level=+e.target.value;save();refresh()};
 function selectStage(id){

@@ -35,7 +35,7 @@ const STADIUM_COPY = {
  ar:{line:"تدريب في الملعب",journey:"المهمة ٠٢",town:"النفق",stadium:"ركلة جزاء",play:"ادخل أرضية الملعب",choose:"صوّب نحو العدد الصحيح",lane:"اعبر تحت القوس لتسدّد",jump:"أقماع · اقفز أو غيّر المسار",slide:"شريط · انزلق أو غيّر المسار",ready:"حان دورك!",briefing:"تجاوز الحواجز واختر العدد الصحيح لتسجّل هدفًا.",arrival:"انتهت جولة التسديد",finished:"اكتمل التدريب",arrived:"صافرة النهاية!",correct:"الأهداف",again:"أعد التدريب",goals:"الأهداف",goal:"هدف!",offTarget:"الكرة خارج المرمى"}
 };
 
-Object.assign(COPY.fr,{vibration:"Vibrations",speedLabel:"Vitesse de course",paceEasy:"Tranquille",paceSport:"Sport",paceSprint:"Sprint",next:"Continuer",dodge:"Deux voies bloquées · vise la voie libre",stumble:"Obstacle touché · tu reprends ton élan",goalText:"Allume les trois projecteurs du stade."});
-Object.assign(COPY.ar,{vibration:"الاهتزاز",speedLabel:"سرعة الجري",paceEasy:"هادئة",paceSport:"رياضية",paceSprint:"سريعة",next:"تابع إلى",dodge:"مساران مغلقان · اختر المسار المفتوح",stumble:"اصطدمت بالحاجز · استعد سرعتك",goalText:"أضئ مصابيح الملعب الثلاثة."});
+Object.assign(COPY.fr,{sparkle:"Son de bonne réponse",listenSparkle:"Écouter le son de bonne réponse",vibration:"Vibrations",speedLabel:"Vitesse de course",paceEasy:"Tranquille",paceSport:"Sport",paceSprint:"Sprint",next:"Continuer",dodge:"Deux voies bloquées · vise la voie libre",stumble:"Obstacle touché · tu reprends ton élan",goalText:"Allume les trois projecteurs du stade."});
+Object.assign(COPY.ar,{sparkle:"صوت الإجابة الصحيحة",listenSparkle:"استمع إلى صوت الإجابة الصحيحة",vibration:"الاهتزاز",speedLabel:"سرعة الجري",paceEasy:"هادئة",paceSport:"رياضية",paceSprint:"سريعة",next:"تابع إلى",dodge:"مساران مغلقان · اختر المسار المفتوح",stumble:"اصطدمت بالحاجز · استعد سرعتك",goalText:"أضئ مصابيح الملعب الثلاثة."});
 STADIUM_COPY.fr.goalText="Marque cinq buts en cinq tirs.";
 STADIUM_COPY.ar.goalText="سجّل خمسة أهداف في خمس تسديدات.";
