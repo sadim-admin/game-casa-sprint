@@ -1,3 +1,4 @@
 # Nginx serves an independently published snapshot of dist/.
 /public/
 /.casa-release-*/
+/.env

@@ -12,6 +12,7 @@ const MOVE_NAMES = {
  ar:{jump:"اقفز",slide:"انزلق",dodge:"غيّر المسار"}
 };
 const gateTimes = [7.1,8.4,12];
+const answerWindowSeconds = 1.5;
 const KEY="casa-sprint-profiles-v1";
 const fresh=()=>({id:"first",name:"",lang:"fr",level:1,slow:1,speed:1,voice:true,sparkle:true,vibration:true,stageId:"city",bests:{},unlocked:["city"],variants:{}});
 function goal(id){return id==="city"||id==="corniche"?3:5}
@@ -82,7 +83,7 @@ function gateTime(q){
  const reading=q.cardText ? q.cardText.split(/\s+/).length*.34+2.5 : 0;
  const spokenTime=(q.spoken||q.expression).split(/\s+/).length*.45+1;
  const voice=p.voice?(audioSeconds(q.voiceId||q.id)||spokenTime):0;
- const timeNeededBeforeAnswer=Math.max(reading,voice)+1.5+p.slow;
+ const timeNeededBeforeAnswer=Math.max(reading,voice)+answerWindowSeconds+p.slow;
  return Math.max(gateTimes[p.slow],timeNeededBeforeAnswer/.88);
 }
 function displayMath(text){
@@ -310,6 +311,17 @@ function updateStep(dt,travel){
  const s=seq[g.step];
  g.time+=dt;
  g.elapsedStep+=dt*travel;
+ // Allow the recorded Arabic passenger question to finish before the answer window.
+ if(s.kind==="gate"&&p.voice&&p.lang==="ar"&&!g.event?.resolved&&
+    /^city-line-[1-5][a-e]$/.test(s.q.voiceId)){
+  const answerStart=s.len*.88-answerWindowSeconds-p.slow;
+  if(g.elapsedStep>answerStart&&(s.voiceWait||0)<12&&
+     voicePlayer.src.endsWith("/audio/ar-"+s.q.voiceId+".mp3")&&
+     !voicePlayer.paused&&!voicePlayer.ended&&!voicePlayer.error){
+   g.elapsedStep=answerStart;
+   s.voiceWait=(s.voiceWait||0)+dt;
+  }
+ }
  // Give a slow device voice time to finish the directions before the child chooses a door.
  if(s.kind==="gate" && !g.event?.resolved && p.voice &&
     window.speechSynthesis?.speaking && g.elapsedStep>s.len*.70 && (s.voiceWait||0)<12){
