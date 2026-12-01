@@ -10,8 +10,12 @@ Object.assign(NEW_MISSIONS.station.ar,{choose:"حلّ لغز المحطة",lane:
 const TRAM_CHANGES=[
  [3,2,-1,3,-2,4], [7,6,-4,8,-6,9], [18,14,-9,27,-16,34], [35,28,-17,46,-38,57], [64,47,-39,86,-57,98]
 ];
-function tramPassengers(level,i,ar){
- const [initial,...changes]=TRAM_CHANGES[level-1];
+const REPLAY_TRAM_CHANGES=[
+ [2,3,-2,4,-1,3],[6,7,-5,9,-7,8],[17,16,-12,28,-19,33],
+ [38,26,-18,49,-36,53],[68,45,-36,84,-59,96]
+];
+function tramPassengers(level,i,ar,replay){
+ const [initial,...changes]=(replay?REPLAY_TRAM_CHANGES:TRAM_CHANGES)[level-1];
  const before=changes.slice(0,i).reduce((count,change)=>count+change,initial);
  const change=changes[i],amount=Math.abs(change),enter=change>0;
  const expression=`${before} ${enter?"+":"−"} ${amount}`;
@@ -32,8 +36,9 @@ const KITE_GROUPS=[
  [[3,12],[4,12],[6,8],[7,9],[8,12]],
  [[4,15],[6,14],[7,15],[8,16],[9,18]]
 ];
-function kiteFamilies(level,i,ar){
- const [groups,per]=KITE_GROUPS[level-1][i],total=groups*per;
+function kiteFamilies(level,i,ar,replay){
+ const [groups,count]=KITE_GROUPS[level-1][i];
+ const per=count+(replay&&i===0?1:0),total=groups*per;
  const expanded=Array(groups).fill(String(per)).join(" + ");
  const product=`${groups} × ${per}`;
  const expression=i<2?expanded:product;
@@ -49,9 +54,10 @@ const ORANGE_PRICES=[
  [[15,3,3],[20,4,3],[20,3,5],[20,4,4,2],[20,5,3,4]],
  [[50,4,7],[50,6,7],[100,8,9],[100,7,11,8],[100,8,12,3]]
 ];
-function orangeChange(level,i,ar){
- if(level>3)return marketQuestion(level,i,ar);
- const [paid,quantity,price,extra=0]=ORANGE_PRICES[level-1][i];
+function orangeChange(level,i,ar,replay){
+ if(level>3)return marketQuestion(level,i,ar,replay);
+ const [given,quantity,price,extra=0]=ORANGE_PRICES[level-1][i];
+ const paid=given+(replay&&i===0?1:0);
  const expression=`${paid} − (${quantity} × ${price}${extra?" + "+extra:""})`;
  const bread=ar?" وأشتري خبزًا أيضًا. ثمن الخبز بالدراهم "+extra+".":" J’achète aussi du pain pour "+extra+(extra===1?" dirham.":" dirhams.");
  const spoken=ar?`أشتري برتقالًا. عدد البرتقالات ${quantity}. ثمن الواحدة بالدراهم ${price}.${extra?bread:""} أدفع ${paid}. كم درهمًا أستردّ؟`:
@@ -65,10 +71,11 @@ const LANTERN_SHARES=[
  [[12,3],[16,4],[15,3],[18,3],[20,4]],
  [[24,4],[35,5],[42,6],[54,6],[72,8]],
  [[36,4],[48,6],[56,7],[72,8],[96,8]],
- [[84,7],[96,8],[108,9],[120,8],[144,12]]
+ [[84,7],[88,8],[117,9],[120,8],[168,12]]
 ];
-function shareLanterns(level,i,ar){
- const [total,groups]=LANTERN_SHARES[level-1][i];
+function shareLanterns(level,i,ar,replay){
+ const [baseTotal,groups]=LANTERN_SHARES[level-1][i];
+ const total=baseTotal+(replay?(i%2===0?-groups:groups):0);
  return {voiceId:"park-line-"+level+"abcde"[i],expression:`${total} ÷ ${groups}`,answer:total/groups,
   prompt:ar?"كم فانوسًا في كل ممرّ؟":"Combien de lanternes par allée ?",
   spoken:ar?`عدد الفوانيس ${total}. أوزّعها بالتساوي بين ممرّات عددها ${groups}. كم فانوسًا أضع في كل ممرّ؟`:
@@ -83,8 +90,9 @@ const TERMINAL_CLUES = [
  [[48,37],[96,47],[9,8],[96,8],[96,8,7]],
  [[85,76],[150,67],[12,14],[144,12],[168,12,8]]
 ];
-function terminalPuzzle(level,i,ar){
- const [a,b,c]=TERMINAL_CLUES[level-1][i];
+function terminalPuzzle(level,i,ar,replay){
+ const [initial,b,c]=TERMINAL_CLUES[level-1][i];
+ const a=initial+(replay&&i===0?1:0);
  let expression,answer,cardText;
  if(i===0){
   expression=`${a} + ${b}`;answer=a+b;
@@ -112,39 +120,28 @@ function terminalPuzzle(level,i,ar){
   prompt:ar?"دليل المحطة":"L’indice de la gare"};
 }
 
-function scoreDifference(level,i,ar){
- const q=scoreQuestion(level,i,ar);
- if(level<=3){
-  const [marked,target]=SCORE_TARGETS[level-1][i];
-  return {...q,expression:`${target} − ${marked}`};
- }
- if(level===4){
-  const [series,per,target]=SCORE_SERIES[i];
-  const expression=i===4?`(${target} − ${target-series*per}) ÷ ${per}`:`${target} − (${series} × ${per})`;
-  return {...q,expression};
- }
- const [target,divisor,bonus]=SCORE_FRACTIONS[i];
- return {...q,expression:`${target} − (${target} ÷ ${divisor}${bonus?" + "+bonus:""})`};
-}
-
-function groupedCrates(level,i,ar){
- const q=dockQuestion(level,i,ar);
+function groupedCrates(level,i,ar,replay){
+ const q=dockQuestion(level,i,ar,replay);
  if(level!==1)return q;
- const [groups,per,take=0]=DOCK_LOADS[0][i];
+ const {stacks:groups,per}=q;
+ const take=DOCK_LOADS[0][i][2]||0;
  const batches=`${groups} × ${per}`;
  return {...q,expression:take?`(${batches}) − ${take}`:batches};
 }
 
-const OPERATION_BUILDERS={city:tramPassengers,stadium:scoreDifference,corniche:kiteFamilies,
+const OPERATION_BUILDERS={city:tramPassengers,stadium:scoreQuestion,corniche:kiteFamilies,
  port:groupedCrates,market:orangeChange,park:shareLanterns,station:terminalPuzzle};
 
-function operationQuestions(stage,level,lang){
+function operationQuestions(stage,level,lang,replay=false){
  const make=OPERATION_BUILDERS[stage], limit=[10,20,100,Infinity,Infinity][level-1];
  const offsets=level<3?[-3,-2,-1,1,2,3]:[-10,-5,-3,-2,-1,1,2,3,5,10];
  return Array.from("abcde",(letter,i)=>{
-  const q=make(level,i,lang==="ar"),id=stage+"-line-"+level+letter;
+  const q=make(level,i,lang==="ar",replay),id=stage+"-line-"+level+letter;
   const near=shuffled(offsets).map(d=>q.answer+d).filter(n=>n>=0&&n<=limit);
-  return {...q,id,voiceId:q.voiceId||id,options:shuffled([q.answer,...near.slice(0,2)]),
+  const changed=replay&&(stage==="city"||stage==="park"||i===0);
+  const revised=stage==="park"&&level===5&&[1,2,4].includes(i);
+  const voiceId=changed?id+"-replay":revised?id+"-revised":q.voiceId||id;
+  return {...q,id,voiceId,options:shuffled([q.answer,...near.slice(0,2)]),
    solution:q.solution||q.expression+" = "+q.answer};
  });
 }

@@ -20,8 +20,9 @@ const ZELLIGE_MOTIFS = [
  [[36,4,6,3],[48,6,3,4,2],[54,5,4,6,3],[63,7,3,5,5],[72,8,5,6,3]],
  [[84,9,4,5,6],[96,8,6,7,5],[108,12,7,6,4],[120,9,8,8,5],[144,12,9,7,6]]
 ];
-function tileQuestion(level,i,ar){
- const [total,bluePer,greenPer,blueRows=1,greenRows=1]=ZELLIGE_MOTIFS[level-1][i];
+function tileQuestion(level,i,ar,replay){
+ const [base,bluePer,greenPer,blueRows=1,greenRows=1]=ZELLIGE_MOTIFS[level-1][i];
+ const total=base+(replay&&i===0?1:0);
  const tileTerm=(rows,per)=>rows===1?String(per):`(${rows} × ${per})`;
  const amount=(rows,per)=>rows===1?String(per):(ar?`${rows} في ${per}`:`${rows} fois ${per}`);
  const blue=blueRows*bluePer, green=greenRows*greenPer;
@@ -45,8 +46,14 @@ const WHEEL_TRIPS = [
  {groups:7,perGroup:9,boardGroups:3,boardSize:7,leaveGroups:3,leaveSize:4,cabins:9,seats:10},
  {groups:9,perGroup:8,guides:2,boardGroups:3,boardSize:12,leaveGroups:2,leaveSize:10,cabins:10,seats:12}
 ];
-function wheelQuestion(level,i,ar){
- const trip=WHEEL_TRIPS[level-1];
+// Alternate passenger counts keep the five stops linked and each cabin share integral.
+const REPLAY_WHEEL_TRIPS=[
+ {perGroup:2,boardSize:5,leaveSize:3},{perGroup:3,boardSize:9,leaveSize:6},
+ {perGroup:7,boardSize:20,leaveSize:13},{perGroup:9,boardSize:9,leaveSize:6},
+ {perGroup:8,boardSize:14,leaveSize:13}
+];
+function wheelQuestion(level,i,ar,replay){
+ const trip=replay?{...WHEEL_TRIPS[level-1],...REPLAY_WHEEL_TRIPS[level-1]}:WHEEL_TRIPS[level-1];
  const {groups,perGroup,guides=0,boardGroups,boardSize,leaveGroups,leaveSize,cabins,seats}=trip;
  const first=groups*perGroup+guides;
  const boarded=first+boardGroups*boardSize;

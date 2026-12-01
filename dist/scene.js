@@ -54,6 +54,10 @@ const Scene=(()=>{
   }
   c.restore();
  }
+ let gateBounds=[];
+ function gateLaneAt(x,y){
+  return gateBounds.find(b=>x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom)?.lane;
+ }
  function drawGates(event, depth, runnerHeight, xAt, groundY, age){
   // The clear opening occupies 74% of the texture height. At depth 1 its
   // apex should clear the standing runner by a quarter of his height.
@@ -69,6 +73,7 @@ const Scene=(()=>{
   if(event.resolved)c.globalAlpha=Math.max(0,Math.min(1,(1.15-age)/.23));
   for (let lane = -1; lane <= 1; lane++){
    const x = xAt(lane, depth);
+   if(!event.resolved)gateBounds.push({lane,left:x-width/2,right:x+width/2,top,bottom:groundY});
    const correct=event.resolved&&lane===event.answerLane;
    const chosen=event.resolved&&lane===event.chosenLane;
    c.save();
@@ -107,7 +112,7 @@ const Scene=(()=>{
  c.restore()}
  function pole(x,y,s){c.save();c.translate(x,y);c.scale(s,s);box(-3,-124,6,124,2,"#345354");box(-5,-5,10,5,1,"#627270");path([[0,-121],[0,-129],[11,-135],[21,-135]],"#314d4b",2.5);box(16,-136,11,4,1,"#f0c875");c.restore()}
  function paint(g){
-  resize();if(!w||!h)return;const home=g.mode==="home",t=g.clock,trip=g.distance,prog=g.progress||0;
+  gateBounds=[];resize();if(!w||!h)return;const home=g.mode==="home",t=g.clock,trip=g.distance,prog=g.progress||0;
   c.save();if(g.shake>0)c.translate(Math.sin(g.shake*80)*3*g.shake,0);
   const onPitch=g.stageId==="stadium", onRoute=Routes.has(g.stageId);
   const zoom=1+.10*prog, bx=w*(onPitch||onRoute?.5:.482),by=h*.437,ground=h*.85;
@@ -139,8 +144,11 @@ const Scene=(()=>{
   // Physical stadium lights can be seen in the distance as answers accumulate.
   for(let i=0;i<g.lit;i++){const x=bx+(i-1)*w*.035,y=by-h*.039;const halo=c.createRadialGradient(x,y,0,x,y,w*.035);halo.addColorStop(0,"#ffffc5");halo.addColorStop(.3,"#ffdd73ca");halo.addColorStop(1,"#ffe68800");c.fillStyle=halo;c.fillRect(x-w*.035,y-w*.035,w*.07,w*.07)}
   }
-  const runnerX=home?bx:xAt(g.visualLane,1),feet=home?h*.724:ground;
+  const feet=home?h*.724:ground;
   const runnerH=h*(home?.31:.26),jump=Math.sin(Math.PI*g.jump)*h*.136;
+  // Reserve the widest pose for all three poses so the feet keep one ground anchor.
+  const margin=Math.min(w/2,runnerH*slidePose.naturalWidth/(2*(runners[0].naturalHeight||500))+2);
+  const runnerX=home?bx:Math.max(margin,Math.min(w-margin,xAt(g.visualLane,1)));
   function drawRunner(){
    const running = g.mode === "running" || g.mode === "paused";
    let sprite = runners[running ? Math.floor((g.strideClock ?? t) * 9) % runners.length : 0];
@@ -186,5 +194,5 @@ const Scene=(()=>{
   }
   c.restore()
  }
- return{paint,ready};
+ return{paint,ready,gateLaneAt};
 })();

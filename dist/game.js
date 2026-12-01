@@ -13,25 +13,64 @@ const MOVE_NAMES = {
 };
 const gateTimes = [7.1,8.4,12];
 const KEY="casa-sprint-profiles-v1";
-const fresh=()=>({id:"first",name:"",lang:"fr",level:1,slow:1,speed:1,voice:true,sparkle:true,vibration:true,stageId:"city",bests:{}});
+const fresh=()=>({id:"first",name:"",lang:"fr",level:1,slow:1,speed:1,voice:true,sparkle:true,vibration:true,stageId:"city",bests:{},unlocked:["city"],variants:{}});
+function goal(id){return id==="city"||id==="corniche"?3:5}
+function bestKey(id,level){return id==="city"?String(level):(id==="hay"?"facteur":id)+"-"+level}
+function loadProfile(saved){
+ const profile={...fresh(),...saved};
+ profile.bests=saved.bests||{};
+ profile.variants=saved.variants||{};
+ profile.lang=saved.lang==="ar"?"ar":"fr";
+ profile.level=Math.max(1,Math.min(5,Math.round(saved.level)||1));
+ for(const field of ["speed","slow"])if(![0,1,2].includes(profile[field]))profile[field]=1;
+ const unlocked=new Set(["city"]);
+ if(Array.isArray(saved.unlocked)){
+  for(const id of saved.unlocked)if(STAGES.includes(id))unlocked.add(id);
+ }else{
+  // A v13 score is a lower bound on correct answers (10 each, with penalties).
+  for(const [rank,id] of STAGES.entries()){
+   if([1,2,3,4,5].some(level=>profile.bests[bestKey(id,level)]>=10*goal(id))){
+    unlocked.add(id);
+    if(STAGES[rank+1])unlocked.add(STAGES[rank+1]);
+   }
+  }
+ }
+ profile.unlocked=[...unlocked];
+ const id=STAGE_ALIASES[saved.stageId]||saved.stageId;
+ profile.stageId=unlocked.has(id)?id:"city";
+ return profile;
+}
 let profiles=[fresh()],activeId="first";
 try{
  const saved=JSON.parse(localStorage.getItem(KEY));
  if(Array.isArray(saved?.profiles)&&saved.profiles.length){
-  profiles=saved.profiles.map(v=>({...fresh(),...v,stageId:STAGES.includes(v.stageId)?v.stageId:v.stageId==="theatre"?"sindibad":"city",speed:[0,1,2].includes(v.speed)?v.speed:1,slow:[0,1,2].includes(v.slow)?v.slow:1,level:Math.max(1,Math.min(5,Math.round(v.level)||1)),lang:v.lang==="ar"?"ar":"fr",bests:v.bests||{}}));
+  profiles=saved.profiles.map(loadProfile);
   activeId=profiles.some(v=>v.id===saved.activeId)?saved.activeId:profiles[0].id;
  }
 }catch{}
 let p=profiles.find(v=>v.id===activeId),copy=COPY[p.lang];
 const urlStage=new URLSearchParams(location.search).get("stage");
 const requestedStage=STAGE_ALIASES[urlStage]||urlStage;
-if(STAGES.includes(requestedStage))p.stageId=requestedStage;
+if(p.unlocked.includes(requestedStage))p.stageId=requestedStage;
 function onPitch(){return p.stageId==="stadium"}
-function recordKey(){return p.stageId==="city"?p.level:(p.stageId==="hay"?"facteur":p.stageId)+"-"+p.level}
+function recordKey(){return bestKey(p.stageId,p.level)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({profiles,activeId}))}catch{}}
 const nameOf=profile=>profile.name||COPY[profile.lang].defaultName;
+const LEVEL_FOUR={
+ city:["Additions et soustractions","الجمع والطرح"],stadium:["Séries et buts manquants","المجموعات والأهداف الناقصة"],
+ corniche:["Multiplications","الضرب"],port:["Lots et livraisons","الرصّات والشحنات"],
+ market:["Prix et monnaie","الأسعار والباقي"],park:["Divisions en parts égales","القسمة بالتساوي"],
+ station:["Problèmes à résoudre","حلّ المسائل"],habous:["Carreaux manquants","البلاطات الناقصة"],
+ hay:["Pas de 2 et trajets","العدّ بمقدار 2 وتتبع المسار"],sindibad:["Groupes et partage","المجموعات والتوزيع"],
+ "atelier-velos":["Lots de pièces","مجموعات القطع"],"jardin-partage":["Partage des plants","توزيع الشتلات"]
+};
+function goalText(id){
+ if(id==="corniche")return p.lang==="fr"?"Réponds aux 5 questions. Avec 3 bonnes réponses, tes 3 cerfs-volants décollent.":"أجب عن الأسئلة الـ5. تكفي 3 إجابات صحيحة لإطلاق 3 طائرات ورقية.";
+ return p.lang==="fr"?goal(id)+" bonnes réponses sur 5.":goal(id)+" إجابات صحيحة من أصل 5.";
+}
 function stageCopy(id){
- const baseCopy=COPY[p.lang];
+ const baseCopy={...COPY[p.lang],levels:[...COPY[p.lang].levels]};
+ baseCopy.levels[3]=LEVEL_FOUR[id][p.lang==="ar"?1:0];
  if(id==="city")return {...baseCopy,title:baseCopy.cityTab};
  if(id==="stadium")return {...baseCopy,...STADIUM_COPY[p.lang],title:baseCopy.stadiumTab};
  return {...baseCopy,...NEW_MISSIONS[id][p.lang]};
@@ -41,7 +80,8 @@ function audioSeconds(id){
 }
 function gateTime(q){
  const reading=q.cardText ? q.cardText.split(/\s+/).length*.34+2.5 : 0;
- const voice=p.voice?(audioSeconds(q.voiceId||q.id)||reading+2):0;
+ const spokenTime=(q.spoken||q.expression).split(/\s+/).length*.45+1;
+ const voice=p.voice?(audioSeconds(q.voiceId||q.id)||spokenTime):0;
  const timeNeededBeforeAnswer=Math.max(reading,voice)+1.5+p.slow;
  return Math.max(gateTimes[p.slow],timeNeededBeforeAnswer/.88);
 }
@@ -60,7 +100,8 @@ function introTime(){
  return p.voice?Math.max(3,voiceLength+.3-beforeQuiz):3;
 }
 function routeQuestions(){
- return Object.hasOwn(OPERATION_BUILDERS,p.stageId)?operationQuestions(p.stageId,p.level,p.lang):newMissionQuestions(p.stageId,p.level,p.lang);
+ const build=Object.hasOwn(OPERATION_BUILDERS,p.stageId)?operationQuestions:newMissionQuestions;
+ return build(p.stageId,p.level,p.lang,p.variants[recordKey()]===1);
 }
 function overviewTime(){
  const index=STAGES.indexOf(p.stageId);
@@ -73,10 +114,11 @@ function buildPicker(){
  const items=STAGES.map((id,i)=>{
   const words=stageCopy(id), button=document.createElement("button");
   button.type="button";button.className="missionChoice";button.dataset.stage=id;
+  button.disabled=!p.unlocked.includes(id);
   button.setAttribute("aria-pressed",String(id===p.stageId));
   const image=document.createElement("img");image.alt="";image.src="art/"+(STAGE_ART[id]||id)+".webp";
   const caption=document.createElement("span"),title=document.createElement("strong"),desc=document.createElement("small");
-  title.textContent=words.title;desc.textContent=words.challenge||words.goalText;caption.append(title,desc);
+  title.textContent=words.title;desc.textContent=(button.disabled?(p.lang==="fr"?"Station verrouillée · ":"محطة مقفلة · "):"")+goalText(id);caption.append(title,desc);
   const order=document.createElement("b");order.className="ordinal";order.dir="ltr";order.textContent=(i+1)+"/"+STAGES.length;
   button.append(image,caption,order);return button;
  });
@@ -92,7 +134,7 @@ function refresh(){
  $("vibration").checked=p.vibration;
  document.querySelectorAll("#lang button,#slow button,#speed button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(p[b.parentElement.id]))));
  g.stageId=p.stageId;
- $("missionGoal").textContent=copy.goalText;
+ $("missionGoal").textContent=(p.stageId==="corniche"?"":copy.goalText+" ")+goalText(p.stageId);
  $("quick").textContent=copy.level+" "+p.level+" · "+copy.levels[p.level-1];
  $("quickSpeed").textContent=copy.speedLabel+" · "+copy[SPEED_NAMES[p.speed]];$("quickSpeed").setAttribute("aria-label",copy.speedLabel+" · "+copy[SPEED_NAMES[p.speed]]);
  $("record").textContent=p.bests[recordKey()]==null?copy.first:copy.best+" · "+p.bests[recordKey()];
@@ -115,7 +157,7 @@ function hud(){
  const lights=$("lights"),route=NEW_MISSIONS[p.stageId];
  lights.classList.toggle("stadiumHud",onPitch());lights.classList.toggle("routeHud",!!route);
  if(onPitch()||route){
-  const max=p.stageId==="corniche"?3:5;
+  const max=goal(p.stageId);
   const tally=(onPitch()?copy.goals:copy.reward)+" "+inlineMath(Math.min(g.correct,max)+" / "+max);
   lights.textContent=tally;lights.setAttribute("aria-label",tally);return;
  }
@@ -132,17 +174,18 @@ function makeSequence(){
   const layout=roadLayout(rank,round);
   layout.types.forEach((type,beat)=>{
    const fullWidth=layout.count>1&&type!=="dodge";
-   result.push({kind:"road",len:layout.segmentTime,pace:layout.pace,type,rank,beat,moves:layout.types,fullWidth});
+   result.push({kind:"road",len:layout.segmentTime,pace:layout.pace,type,rank,beat,teaching:rank===0&&round===0&&beat===0,moves:layout.types,fullWidth});
   });
-  result.push({kind:"gate",len:gateTime(q),pace:[1,.66,.42][p.slow],q});
+  result.push({kind:"gate",len:gateTime(q),pace:layout.pace*[1,.66,.42][p.slow],q});
  });
  result.push({kind:"finish",len:4.5,pace:1});
  let offset=0;for(const step of result){step.offset=offset;offset+=step.len}
  return result;
 }
 function start(){
- if(!ready)return;silence();SparkleSound.stop();if(p.sparkle)SparkleSound.unlock();
+ if(!ready||!p.unlocked.includes(p.stageId))return;silence();SparkleSound.stop();if(p.sparkle)SparkleSound.unlock();
  gesture=null;g=base();g.mode="running";seq=makeSequence();
+ p.variants[recordKey()]=p.variants[recordKey()]===1?0:1;save();
  g.duration=seq.at(-1).offset+seq.at(-1).len;
  visible("running");$("quiz").hidden=true;$("notice").hidden=true;$("progress").style.width="0";hud();advance();last=performance.now();
 }
@@ -171,7 +214,7 @@ function advance(){
  showMoves(step);
  $("quiz").hidden=step.kind!=="gate";
  if(step.kind==="intro"){
-  $("tip").textContent=copy.move;notice(copy.ready,2);say(voiceId("go"),copy.briefing||copy.gestures);
+  $("tip").textContent=matchMedia("(any-pointer: fine)").matches?copy.keys:copy.move;notice(copy.ready,2);say(voiceId("go"),copy.briefing||copy.gestures);
  }else if(step.kind==="road"){
   const current=Math.round(g.visualLane);
   step.lane=current;
@@ -181,6 +224,7 @@ function advance(){
    step.blockedLanes=[-1,0,1].filter(lane=>lane!==safeLane);
   }
   $("tip").textContent=onPitch()&&step.fullWidth?MOVE_NAMES[p.lang][step.type]:copy[step.type];
+  if(step.teaching)$("tip").textContent=copy.barrierAhead;
   g.event={type:step.type,lane:step.lane,fullWidth:step.fullWidth,blockedLanes:step.blockedLanes,z:.1,resolved:false};
  }else if(step.kind==="gate"){
   const q=step.q;
@@ -202,14 +246,19 @@ function advance(){
 }
 function finish(){
  g.mode="results";g.event=null;g.progress=1;
+ const passed=g.correct>=goal(p.stageId);
+ const next=STAGES[STAGES.indexOf(p.stageId)+1];
+ if(passed&&next&&!p.unlocked.includes(next))p.unlocked.push(next);
  const key=recordKey(),best=Math.max(g.points,p.bests[key]||0);p.bests[key]=best;save();
  $("totalScore").textContent=String(g.points);
  $("correct").textContent=g.correct+" / 5";$("best").textContent=String(best);
  $("resultProfile").textContent=nameOf(p)+" · "+copy.level+" "+p.level;
- const next=STAGES[STAGES.indexOf(p.stageId)+1];
- $("nextStage").hidden=!next;
+ $("results").querySelector("h2").textContent=passed?copy.arrived:copy.retry;
+ $("results").querySelector(".small").textContent=passed?copy.finished:goalText(p.stageId);
+ $("nextStage").hidden=!passed||!next;
  if(next)$("nextStage").textContent=copy.next+" · "+stageCopy(next).title;
- $("replay").className=next?"secondary":"start";visible("results");say(voiceId("finish"),copy.arrived);
+ $("replay").className=passed&&next?"secondary":"start";visible("results");
+ say(passed?voiceId("finish"):"retry",passed?copy.arrived:copy.retry);
 }
 function vibrate(pattern){
  if(!p.vibration || typeof navigator.vibrate!=="function")return;
@@ -245,13 +294,24 @@ function resolve(s,e){
  else notice(copy.cleared,.75);
  $("tip").textContent="";
 }
+// Split at the actual contact instant, stumble recovery and segment boundary.
 function tick(dt){
- g.clock+=dt;if(g.mode!=="running")return;
- const s=seq[g.step], travel=s.kind==="road"&&g.stumble>0?.58:1;
+ g.clock+=dt;
+ while(dt>1e-9&&g.mode==="running"){
+  const s=seq[g.step], travel=s.kind==="road"&&g.stumble>0?.58:1;
+  const boundary=g.event&&!g.event.resolved?s.len*(s.kind==="gate"?.88:.8):s.len;
+  const timeToBoundary=Math.max(0,(boundary-g.elapsedStep)/travel);
+  const slice=Math.min(dt,timeToBoundary,g.stumble>0?g.stumble:Infinity);
+  updateStep(slice,travel);
+  dt-=slice;
+ }
+}
+function updateStep(dt,travel){
+ const s=seq[g.step];
  g.time+=dt;
  g.elapsedStep+=dt*travel;
  // Give a slow device voice time to finish the directions before the child chooses a door.
- if(s.kind==="gate" && !g.event?.resolved && s.q.cardText && p.voice &&
+ if(s.kind==="gate" && !g.event?.resolved && p.voice &&
     window.speechSynthesis?.speaking && g.elapsedStep>s.len*.70 && (s.voiceWait||0)<12){
   g.elapsedStep=s.len*.70;
   s.voiceWait=(s.voiceWait||0)+dt;
@@ -269,10 +329,13 @@ function tick(dt){
  if(g.event){
   const e=g.event,t=u/(s.kind==="gate"?.88:.8);
   e.z=s.kind==="gate"?.63+.37*Math.pow(t,1.85):.10+.90*Math.pow(t,1.95);
-  if(t>=1&&!e.resolved)resolve(s,e);
+  if(s.teaching&&!e.resolved&&!s.cued&&s.len*.8-g.elapsedStep<=.56){
+   s.cued=true;$("tip").textContent=copy.jumpNow;notice(copy.jumpNow,.65);
+  }
+  if(t>=1-1e-10&&!e.resolved)resolve(s,e);
   if(e.z>1.35)g.event=null;
  }
- if(u>=1)advance();
+ if(u>=1-1e-10)advance();
 }
 function frame(time){const dt=Math.min(.35,Math.max(0,(time-last)/1000));last=time;if(g.mode!=="paused")tick(dt);Scene.paint(g);requestAnimationFrame(frame)}
 function lane(n){if(g.mode==="running")g.targetLane=cap(n,-1,1)}
@@ -315,28 +378,43 @@ $("sparkle").onchange=e=>{
 $("vibration").onchange=e=>{p.vibration=e.target.checked;save()};
 $("voice").onchange=e=>{p.voice=e.target.checked;save();refresh()};$("level").onchange=e=>{p.level=+e.target.value;save();refresh()};
 function selectStage(id){
- if(!STAGES.includes(id))return;
+ if(!p.unlocked.includes(id))return;
  p.stageId=id;save();refresh();
 }
 $("chooseMission").onclick=()=>{buildPicker();$("missionDialog").showModal();$("missions").querySelector('[aria-pressed="true"]')?.scrollIntoView({block:"nearest"})};
 $("closeMission").onclick=()=>$("missionDialog").close();
 $("missions").onclick=e=>{
  const button=e.target.closest("button[data-stage]");
- if(button){selectStage(button.dataset.stage);$("missionDialog").close()}
+ if(button&&!button.disabled){selectStage(button.dataset.stage);$("missionDialog").close()}
 };
 $("nextStage").onclick=()=>{
  const next=STAGES[STAGES.indexOf(p.stageId)+1];
- if(next){selectStage(next);start()}
+ if(g.mode==="results"&&g.correct>=goal(p.stageId)&&p.unlocked.includes(next)){selectStage(next);start()}
 };
 $("start").onclick=$("replay").onclick=start;$("pause").onclick=pause;$("resume").onclick=resume;$("quit").onclick=$("back").onclick=home;
 $("break").addEventListener("cancel",e=>{e.preventDefault();resume()});document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});window.addEventListener("blur",pause);
 const stage=$("stage");stage.addEventListener("pointerdown",e=>{if(g.mode!=="running"||e.target.closest("button,dialog")||gesture)return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY};stage.setPointerCapture(e.pointerId)});
-// A deliberate downward swipe takes effect while the thumb is still on screen.
-stage.addEventListener("pointermove",e=>{
- if(!gesture || gesture.used || e.pointerId!==gesture.id || g.mode!=="running")return;
- const down=e.clientY-gesture.y, across=Math.abs(e.clientX-gesture.x);
- if(down>=22 && down>across*1.3){gesture.used=true;action("slide")}
+function swipe(e){
+ if(!gesture||gesture.used||e.pointerId!==gesture.id||g.mode!=="running")return;
+ const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<22)return;
+ gesture.used=true;
+ if(Math.abs(dx)>Math.abs(dy))lane(g.targetLane+Math.sign(dx));
+ else action(dy<0?"jump":"slide");
+}
+stage.addEventListener("pointermove",swipe);
+function cancelGesture(e){if(gesture?.id===e.pointerId)gesture=null}
+stage.addEventListener("pointercancel",cancelGesture);
+stage.addEventListener("lostpointercapture",cancelGesture);
+stage.addEventListener("pointerup",e=>{
+ if(!gesture||e.pointerId!==gesture.id||g.mode!=="running")return;
+ swipe(e);
+ if(!gesture.used){
+  const r=$("world").getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  const gateLane=g.event?.type==="gate"&&!g.event.resolved?Scene.gateLaneAt(x,y):null;
+  lane(gateLane??Math.floor(3*x/r.width)-1);
+ }
+ gesture=null;
 });
-stage.addEventListener("pointercancel",()=>{gesture=null});stage.addEventListener("pointerup",e=>{if(g.mode!=="running"||!gesture||e.pointerId!==gesture.id)return;const {x,y,used}=gesture;gesture=null;if(used)return;const dx=e.clientX-x,dy=e.clientY-y;if(Math.max(Math.abs(dx),Math.abs(dy))<16){const r=stage.getBoundingClientRect();lane(Math.min(2,Math.floor(3*(e.clientX-r.left)/r.width))-1);return}if(Math.abs(dx)>Math.abs(dy))lane(g.targetLane+Math.sign(dx));else action(dy<0?"jump":"slide")});
 window.addEventListener("keydown",e=>{if(g.mode!=="running"||e.repeat)return;const commands={ArrowLeft:()=>lane(g.targetLane-1),ArrowRight:()=>lane(g.targetLane+1),ArrowUp:()=>action("jump")," ":()=>action("jump"),ArrowDown:()=>action("slide"),Escape:pause,p:pause};if(commands[e.key]){e.preventDefault();commands[e.key]()}});
 refresh();visible("home");$("start").disabled=true;Scene.ready.then(()=>{ready=true;$("start").disabled=false}).catch(()=>{notice("Recharge la page pour charger le décor.");$("start").textContent="Recharger";$("start").disabled=false;$("start").onclick=()=>location.reload()});requestAnimationFrame(frame);

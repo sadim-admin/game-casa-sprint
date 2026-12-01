@@ -7,36 +7,39 @@ const SCORE_TARGETS = [
 const SCORE_SERIES = [[3,4,16], [4,5,27], [6,4,32], [7,6,50], [7,4,33]];
 const SCORE_FRACTIONS = [[24,2,0], [36,3,0], [48,4,0], [54,3,7], [72,4,9]];
 
-function scoreQuestion(level,i,ar){
+function scoreQuestion(level,i,ar,replay){
  const voiceId="stadium-p"+level+"abcde"[i];
  const remaining=ar?"كم هدفًا ينقصك؟":"Combien de buts manque-t-il ?";
  if(level<=3){
-  const [goals,target]=SCORE_TARGETS[level-1][i];
+  const [goals,base]=SCORE_TARGETS[level-1][i];
+  const target=base+(replay&&i===0?1:0);
   if(i===4)return {voiceId,prompt:ar?"كم كان رصيدك؟":"Combien de buts au départ ?",
-   expression:`□ + ${goals} = ${target}`,answer:target-goals,
+   expression:`${target} − ${goals}`,answer:target-goals,
    spoken:ar?`ارتفع رصيدك بمقدار ${goals} ليبلغ ${target}. كم هدفًا كان لديك قبل ذلك؟`:
     `Tu marques encore ${goals} buts et ton total passe à ${target}. Combien de buts avais-tu avant ?`};
-  return {voiceId,prompt:remaining,expression:`${goals} + □ = ${target}`,answer:target-goals,
+  return {voiceId,prompt:remaining,expression:`${target} − ${goals}`,answer:target-goals,
    spoken:ar?`عدد الأهداف المطلوب ${target}. سجّلت منها ${goals}. كم هدفًا ينقصك؟`:
     `Tu as marqué ${goals} buts. Combien t’en manque-t-il pour arriver à ${target} ?`};
  }
  if(level===4){
-  const [rounds,per,target]=SCORE_SERIES[i];
+  const [rounds,per,base]=SCORE_SERIES[i];
+  const target=base+(replay&&i===0?1:0);
   if(i===4){
    const bonus=target-rounds*per;
    return {voiceId,prompt:ar?"كم جولة لعبت؟":"Combien de séries ?",
-    expression:`□ × ${per} + ${bonus} = ${target}`,answer:rounds,
+    expression:`(${target} − ${bonus}) ÷ ${per}`,answer:rounds,
     spoken:ar?`سجّلتَ ${per} أهداف في كل جولة. عدد الأهداف الإضافية ${bonus}، والمجموع ${target}. كم جولة لعبت؟`:
      `Tu marques ${per} buts par série, puis ${bonus} buts bonus. Avec ${target} buts au total, combien de séries as-tu jouées ?`};
   }
-  return {voiceId,prompt:remaining,expression:`${rounds} × ${per} + □ = ${target}`,answer:target-rounds*per,
+  return {voiceId,prompt:remaining,expression:`${target} − (${rounds} × ${per})`,answer:target-rounds*per,
    spoken:ar?`عدد الجولات ${rounds}. سجّلتَ ${per} أهداف في كل جولة. كم هدفًا ينقصك لتصل إلى ${target}؟`:
     `Tu marques ${per} buts par série pendant ${rounds} séries. Combien t’en manque-t-il pour atteindre ${target} ?`};
  }
- const [target,divisor,bonus]=SCORE_FRACTIONS[i];
+ const [base,divisor,bonus]=SCORE_FRACTIONS[i];
+ const target=base+(replay&&i===0?divisor:0);
  const share=ar?({2:"النصف",3:"الثلث",4:"الربع"})[divisor]:({2:"la moitié",3:"le tiers",4:"le quart"})[divisor];
  const extra=bonus?(ar?`، ثم أضفتَ ${bonus} أهداف`:`, puis encore ${bonus} buts`):"";
- return {voiceId,prompt:remaining,expression:`${target} ÷ ${divisor}${bonus?" + "+bonus:""} + □ = ${target}`,
+ return {voiceId,prompt:remaining,expression:`${target} − (${target} ÷ ${divisor}${bonus?" + "+bonus:""})`,
   answer:target-target/divisor-bonus,
   spoken:ar?`عدد الأهداف المطلوب ${target}. سجّلتَ ${share}${extra}. كم هدفًا ينقصك؟`:
    `Ton objectif est de ${target} buts. Tu en as marqué ${share}${extra}. Combien t’en manque-t-il ?`};
@@ -96,8 +99,9 @@ const DOCK_LOADS = [
  [[7,7,5],[8,9,7,2],[9,8,6,3],[9,10,7,4],[8,12,9,5]]
 ];
 
-function dockQuestion(level,i,ar){
- const [stacks,per,take=0,deliveries=1]=DOCK_LOADS[level-1][i];
+function dockQuestion(level,i,ar,replay){
+ const [stacks,original,take=0,deliveries=1]=DOCK_LOADS[level-1][i];
+ const per=original+(replay&&i===0?1:0);
  const prior=PORT_ROWS[level-1].findIndex(([s,p,r=0])=>s===stacks&&p===per&&r===take);
  if(prior>=0&&deliveries===1){
   return {...cargoQuestion(level,prior,ar),voiceId:"port-"+level+"abcde"[prior]};

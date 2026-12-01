@@ -39,3 +39,14 @@ Object.assign(COPY.fr,{sparkle:"Son de bonne réponse",listenSparkle:"Écouter l
 Object.assign(COPY.ar,{sparkle:"صوت الإجابة الصحيحة",listenSparkle:"استمع إلى صوت الإجابة الصحيحة",vibration:"الاهتزاز",speedLabel:"سرعة الجري",paceEasy:"هادئة",paceSport:"رياضية",paceSprint:"سريعة",next:"تابع إلى",dodge:"مساران مغلقان · اختر المسار المفتوح",stumble:"اصطدمت بالحاجز · استعد سرعتك",goalText:"أضئ مصابيح الملعب الثلاثة."});
 STADIUM_COPY.fr.goalText="Marque cinq buts en cinq tirs.";
 STADIUM_COPY.ar.goalText="سجّل خمسة أهداف في خمس تسديدات.";
+
+Object.assign(COPY.fr,{
+ keys:"Clavier · ← et → pour changer de voie, ↑ ou Espace pour sauter, ↓ pour glisser.",
+ barrierAhead:"Une barrière approche. Attends le signal pour sauter.",
+ jumpNow:"Saute maintenant !",retry:"Réessaie pour atteindre l’objectif."
+});
+Object.assign(COPY.ar,{
+ keys:"لوحة المفاتيح: السهمان الأيسر والأيمن لتغيير المسار، والسهم الأعلى أو مفتاح المسافة للقفز، والسهم الأسفل للانزلاق.",
+ barrierAhead:"أمامك حاجز. انتظر إشارة القفز.",
+ jumpNow:"اقفز الآن!",retry:"حاول مجددًا لتحقيق الهدف."
+});

@@ -23,3 +23,5 @@ dialog .voiceRow label{margin:0}.voiceRow .chip{margin-inline-start:auto;margin-
 .kiteMark{background:linear-gradient(45deg,#ffb24d 50%,#f0dfb9 50%);clip-path:polygon(50% 0,100% 41%,50% 100%,0 41%)}
 .lampMark{background:#ffda72;clip-path:polygon(50% 0,96% 29%,76% 86%,50% 100%,24% 86%,4% 29%)}
 .blueTile,.greenTile{transform:rotate(45deg) scale(.76);background:#77bcf8}.greenTile{background:#77d092}
+.missionChoice:disabled{cursor:default;background:#e6e9df;color:#48574b}
+@media (any-pointer: coarse) and (hover: none){.keyboardHelp{display:none}}

@@ -26,8 +26,9 @@ const POSTAL_WALKS = [
  [[24,4,3],[83,-3,5],[36,5,4,2],[119,-6,4,3],[65,7,4,5]],
  [[78,6,5,3],[153,-7,5,4],[96,8,6,5],[217,-9,6,7],[125,12,7,9]]
 ];
-function postalQuestion(level,i,ar){
- const [start,move,blocks=1,retrace=0]=POSTAL_WALKS[level-1][i];
+function postalQuestion(level,i,ar,replay){
+ const [base,move,blocks=1,retrace=0]=POSTAL_WALKS[level-1][i];
+ const start=base+(replay&&i===0?2:0);
  const doors=Math.abs(move), forward=move>0;
  const direction=ar?(forward?"تقدّم":"تراجع"):(forward?"Avance":"Recule");
  const instruction=ar
@@ -49,8 +50,9 @@ const BIKE_ORDERS = [
  [[3,6,2,4,0],[3,7,4,3,5],[4,6,4,8,12],[5,7,2,9,13],[4,8,4,7,15]],
  [[4,8,4,9,14],[5,9,2,12,17],[6,7,4,15,23],[7,8,2,18,29],[8,9,4,25,38]]
 ];
-function bikeQuestion(level,i,ar){
- const [lots,bikes,per,spare,stock]=BIKE_ORDERS[level-1][i];
+function bikeQuestion(level,i,ar,replay){
+ const [lots,bikes,per,baseSpare,stock]=BIKE_ORDERS[level-1][i];
+ const spare=baseSpare+(replay&&i===0?1:0);
  const item=per===2?(ar?"العجلات":"roues"):(ar?"عواكس الضوء":"réflecteurs");
  const order=ar?(lots===1?"عدد الدرّاجات "+bikes:"عدد الدفعات "+lots+"، وعدد الدرّاجات في كلّ دفعة "+bikes):
   (lots===1?bikes+" vélos":lots+" lots de "+bikes+" vélos");
@@ -64,13 +66,14 @@ function bikeQuestion(level,i,ar){
 // Trays, plants per tray, plants set aside for school, beds, plants already in each bed.
 const GARDEN_DELIVERIES = [
  [[1,6,0,2,0],[1,8,2,3,0],[1,10,2,4,0],[1,9,3,2,1],[2,5,2,2,0]],
- [[1,12,0,3,1],[1,16,4,3,0],[1,18,6,4,1],[2,9,2,4,0],[2,10,4,4,0]],
+ [[1,12,0,3,1],[1,16,7,3,0],[1,18,6,4,3],[2,9,2,4,0],[2,10,4,2,0]],
  [[1,24,4,5,0],[1,45,5,5,2],[3,12,4,4,1],[4,15,6,6,2],[5,16,8,8,0]],
  [[3,12,6,5,1],[4,15,4,7,2],[6,12,8,8,3],[5,18,9,9,4],[7,12,12,8,0]],
  [[5,24,12,9,3],[6,25,10,10,4],[8,24,12,12,5],[9,28,12,15,6],[12,24,18,15,0]]
 ];
-function gardenQuestion(level,i,ar){
- const [trays,per,reserve,beds,already]=GARDEN_DELIVERIES[level-1][i];
+function gardenQuestion(level,i,ar,replay){
+ const [trays,per,reserve,beds,planted]=GARDEN_DELIVERIES[level-1][i];
+ const already=planted+(replay?(i%2===0?2:1):0);
  let text=ar?(trays===1?"عدد الشتلات "+per:"عدد الصواني "+trays+"، وعدد الشتلات في كلّ صينية "+per):
   (trays===1?per+" plants":trays+" plateaux de "+per+" plants");
  text+=".";

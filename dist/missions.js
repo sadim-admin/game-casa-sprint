@@ -67,8 +67,9 @@ const MARKET_BASKETS = [
  [[50,[8],3,'market-5d'], [100,[12],3,'market-5a'], [100,[15],4,'market-5b'], [100,[7,9],5], [100,[8,11],7]],
  [[100,[13],5,'market-5e'], [100,[9,5],6], [150,[12,17],8], [200,[17,28],9], [200,[24,13,13],7]]
 ];
-function marketQuestion(level,i,ar){
- const [paid,prices,quantity,recorded]=MARKET_BASKETS[level-1][i];
+function marketQuestion(level,i,ar,replay){
+ const [original,prices,quantity,recorded]=MARKET_BASKETS[level-1][i];
+ const paid=original+(replay&&i===0?5:0);
  const [first,...extras]=prices;
  const cost=(quantity||1)*first+extras.reduce((sum,price)=>sum+price,0);
  const parts=[quantity?`${quantity} × ${first}`:String(first),...extras];
@@ -159,12 +160,12 @@ function trainQuestion(level,i,ar) {
 }
 
 const LATE_QUESTION_BUILDERS = {market:marketQuestion,park:lanternQuestion,station:trainQuestion};
-function newMissionQuestions(stageId,level,lang){
+function newMissionQuestions(stageId,level,lang,replay=false){
  const make=LATE_QUESTION_BUILDERS[stageId]||EARLY_QUESTION_BUILDERS[stageId];
  const ceiling=[10,20,100,Infinity,Infinity][level-1];
  const offsets=level<=2?[-3,-2,-1,1,2,3]:[-10,-5,-3,-2,-1,1,2,3,5,10];
  return Array.from("abcde",(letter,i)=>{
-  const q=make(level,i,lang==="ar");
+  const q=make(level,i,lang==="ar",replay);
   // All three postal candidates are real addresses on the same side of the street.
   const steps=q.postalDoor?[-6,-4,-2,2,4,6]:offsets;
   const minimum=q.postalDoor?1:0;
@@ -172,6 +173,9 @@ function newMissionQuestions(stageId,level,lang){
    .filter(n=>n>=minimum&&n<=ceiling).slice(0,2);
   const id=(q.postalDoor?"facteur":stageId)+"-"+level+letter;
   const solution=q.solution||(q.expression.includes("□")?q.expression.replace("□",String(q.answer)):q.expression+" = "+q.answer);
-  return {...q,id,voiceId:q.voiceId||id,solution,options:shuffled([q.answer,...distractors])};
+  const changed=replay&&(stageId==="sindibad"||stageId==="jardin-partage"||i===0);
+  const revised=stageId==="jardin-partage"&&level===2&&[1,2,4].includes(i);
+  const voiceId=changed?id+"-replay":revised?id+"-revised":q.voiceId||id;
+  return {...q,id,voiceId,solution,options:shuffled([q.answer,...distractors])};
  });
 }
