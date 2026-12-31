@@ -143,10 +143,13 @@ function refresh(){
 }
 let voicePlayer=new Audio(),voiceRun=0;
 function silence(){voiceRun++;voicePlayer.onerror=null;voicePlayer.pause();if(window.speechSynthesis){window.speechSynthesis.cancel();if(window.speechSynthesis.paused)window.speechSynthesis.resume()}}
+function recordingPath(id){
+ return "audio/"+p.lang+"-"+id+".mp3"+(p.lang==="ar"?"?v=mahmoud-1":"");
+}
 function say(id,text,preview=false){silence();if(!p.voice&&!preview)return;const token=voiceRun;let handled=false;
  const fallback=()=>{if(handled||token!==voiceRun||!window.speechSynthesis)return;handled=true;const msg=new SpeechSynthesisUtterance(text);msg.lang=p.lang==="ar"?"ar":"fr-FR";msg.rate=.92;const v=window.speechSynthesis.getVoices().find(v=>v.lang.startsWith(p.lang));if(v)msg.voice=v;window.speechSynthesis.speak(msg)};
  if(!audioSeconds(id)){fallback();return}
- voicePlayer.src="audio/"+p.lang+"-"+id+".mp3";voicePlayer.onerror=fallback;voicePlayer.play().catch(fallback)
+ voicePlayer.src=recordingPath(id);voicePlayer.onerror=fallback;voicePlayer.play().catch(fallback)
 }
 const base=()=>({mode:"home",stageId:p.stageId,shot:null,rewardAt:null,clock:0,strideClock:0,runPace:1,stumble:0,distance:0,progress:0,lit:0,visualLane:0,targetLane:0,jump:0,slide:0,shake:0,event:null,points:0,correct:0,time:0,step:-1,noticeTime:0});
 let g=base(),gesture=null,seq=[],last=performance.now(),ready=false;
@@ -311,12 +314,11 @@ function updateStep(dt,travel){
  const s=seq[g.step];
  g.time+=dt;
  g.elapsedStep+=dt*travel;
- // Allow the recorded Arabic passenger question to finish before the answer window.
- if(s.kind==="gate"&&p.voice&&p.lang==="ar"&&!g.event?.resolved&&
-    /^city-line-[1-5][a-e]$/.test(s.q.voiceId)){
+ // Allow the recorded Arabic question to finish before the answer window.
+ if(s.kind==="gate"&&p.voice&&p.lang==="ar"&&!g.event?.resolved){
   const answerStart=s.len*.88-answerWindowSeconds-p.slow;
   if(g.elapsedStep>answerStart&&(s.voiceWait||0)<12&&
-     voicePlayer.src.endsWith("/audio/ar-"+s.q.voiceId+".mp3")&&
+     voicePlayer.src.endsWith("/"+recordingPath(s.q.voiceId||s.q.id))&&
      !voicePlayer.paused&&!voicePlayer.ended&&!voicePlayer.error){
    g.elapsedStep=answerStart;
    s.voiceWait=(s.voiceWait||0)+dt;
